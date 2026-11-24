@@ -114,9 +114,9 @@ reviewer leaves the finding open.
   rounds; a `STOP:` (no `Review base`, empty diff) is the orchestrator's to resolve, not the owner's.
 - A full round first revisits every `R-NN` of this chunk that is not yet `closed` (`closed` / `still open`),
   then looks for new problems. An `R-NN` still open counts as a finding of the round.
-- `R-NN` lines are never deleted or reworded. The implementer changes only `open → fixed` and appends `fix: …` (and `test: …`);
-  a reviewer sets `fixed → open` on one still open. `skipped` is written by the orchestrator with the owner's
-  word and counts as `closed`.
+- `R-NN` lines are never deleted or reworded. The implementer changes only `open → fixed` and appends
+  `fix: …` (and `test: …`, `tried: …`); a reviewer sets `fixed → open` on one still open. `skipped` is written
+  by the orchestrator with the owner's word and counts as `closed`.
 - When a step closes, the orchestrator moves the rounds of its chunk, unchanged, to `review-closed.md` beside
   the sheet. The round lines stay, and one line under `## Review` keeps the numbering:
   `closed rounds: review-closed.md · last: R-14 X-06`. `Q-NN` lines stay in the sheet.

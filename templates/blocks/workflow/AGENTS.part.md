@@ -39,11 +39,11 @@ Without subagents (a plain CLI), an implementer or reviewer is a separate headle
    against the sheet: the chunk's last verdict `CONTINUE` or `PASS_AFTER_FIXES` and no `R-NN` of it `open` →
    brief the reviewer, or close the round yourself where the review block lets you; `STOP_OWNER` →
    `(approach)` if the review block allows it, else wait for the owner.
-6. **Fix loop**, after `PASS_AFTER_FIXES` or `CONTINUE`. Findings go back to the implementer: the same one if it is still alive (message
-   it with the `R-NN` ids), a fresh one otherwise (brief = IMPLEMENTER.md path + sheet path + `R-NN` ids, or
-   the id of an answered `Q-NN` that changes code). You read the fix diff against
-   each scenario, then start the next round. Critical is not the same as hard: critical findings also go to
-   the implementer.
+6. **Fix loop**, after `PASS_AFTER_FIXES` or `CONTINUE`. Findings go to a fresh implementer every round, never
+   back into the context that wrote the code: it has grown, and the sheet carries what the fix needs (brief =
+   IMPLEMENTER.md path + sheet path + `R-NN` ids, or the id of an answered `Q-NN` that changes code). You read
+   the fix diff against each scenario, then start the next round. Critical is not the same as hard: critical
+   findings also go to the implementer.
 7. **Commit.** Who commits code is a project fact (`## Project facts` → Commits, or your own section of this
    file); if it is not written yet, ask the owner once and write it there. When the agent commits, the
    orchestrator does it, never the implementer: `git -C repo add -A && git -C repo commit -m …` (the tree
