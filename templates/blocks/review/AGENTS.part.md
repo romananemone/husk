@@ -24,8 +24,8 @@ sheet's `<id>`). No sha printed = it failed, stop. A diff is always snapshot to 
 - **A chunk passes on the tree its `PASS` round saw.** Before the tick, and again when the next `Review base`
   is taken, `git -C repo diff --stat <that at:> <snapshot of now>` should print nothing. If it prints
   something, the orchestrator reads it and decides: a file a tool rewrote → restore it; formatting, a comment
-  or a pull → one line in `## Findings`; behaviour → `(changed)` before the tick; after the tick, the next chunk's `Review base` is
-  that `at:` instead of a fresh snapshot, so the difference is reviewed with it.
+  or a pull → one line in `## Findings`; behaviour → `(changed)` before the tick; after the tick, the next
+  chunk's `Review base` is that `at:` instead of a fresh snapshot, so the difference is reviewed with it.
 
 **When:** a chunk (one step, or the steps named for a batch) is implemented, its gates are green, and every
 step's check is recorded reproducibly (command + result, or an artifact file); a check slower than about a
@@ -65,10 +65,10 @@ A **closure round** is `PASS` or `CONTINUE`: `PASS` when every finding is closed
 else `CONTINUE` → fix, then the next full round (`STOP_OWNER` instead when three full rounds of this chunk
 already ran). After a `PASS_AFTER_FIXES` whose findings were all `low`, the closure round may be the
 orchestrator's: it takes the snapshot (`<chunk>-r<N>`), reruns the step's check and every `test:` the fixes
-name, reads the fix diff against each scenario, and writes the round line itself in the usual format, verdict `PASS (orchestrator)`, its `at:` included,
-with `R-NN closed` under it. If anything does not close or reproduce it writes nothing and briefs a reviewer. Not
-when it made any of those fixes itself, never after a `med` or `high`. Rounds are numbered per chunk; `R-NN`,
-`Q-NN`, `X-NN` numbers run through the whole sheet.
+name, reads the fix diff against each scenario, and writes the round line itself in the usual format, verdict
+`PASS (orchestrator)`, its `at:` included, with `R-NN closed` under it. If anything does not close or reproduce
+it writes nothing and briefs a reviewer. Not when it made any of those fixes itself, never after a `med` or
+`high`. Rounds are numbered per chunk; `R-NN`, `Q-NN`, `X-NN` numbers run through the whole sheet.
 
 The reviewer writes the verdict. The orchestrator may append `→ <verdict> (<why>)` to a round line, and **the
 last verdict on the line is the one that counts**:
@@ -83,11 +83,12 @@ last verdict on the line is the one that counts**:
 - `(changed)`: `CONTINUE` on a `PASS` when the chunk's behaviour changed after it (an answered `Q-NN`, an
   owner's edit), until the tick. The next round is full. Before a closure the change is in its diff anyway.
 
-**Fix loop**, after `PASS_AFTER_FIXES` or `CONTINUE`. The implementer fixes every `R-NN`, reruns the step's check and **replaces the result in the
-step line**, sets `open → fixed` with `fix: <file:lines> <what changed>`. A fix that changes what an artifact
-shows or a slow check exercises makes it stale: it is retaken before the next round. A fix of a finding whose scenario can be
-run comes with a test that fails without the fix, recorded as `test: <file>` after `fix:`; without it a
-reviewer leaves the finding open.
+**Fix loop**, after `PASS_AFTER_FIXES` or `CONTINUE`. The implementer fixes every `R-NN`, reruns the step's
+check and **replaces the result in the step line**, sets `open → fixed` with
+`fix: <file:lines> <what changed>`. A fix that changes what an artifact shows or a slow check exercises makes
+it stale: it is retaken before the next round. A fix of a finding whose scenario can be run comes with a test
+that fails without the fix, recorded as `test: <file>` after `fix:`; without it a reviewer leaves the finding
+open.
 
 ### In the sheet (`## Review`)
 

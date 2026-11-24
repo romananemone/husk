@@ -35,9 +35,10 @@ the step ids (or `R-NN` ids, or an answered `Q-NN`); everything else you read yo
 - Change files with the edit tool, not with a script that rewrites them (`sed`, a one-off Python): layers of
   quoting eat characters and line endings change.
 - Stop only processes you started, by PID; never by name.
-- Do not tick a step `[x]`, do not commit, stage, stash, reset or check out in `repo/`, do not touch `archive/` or `docs/` unless the step says so.
+- Do not tick a step `[x]`, do not commit, stage, stash, reset or check out in `repo/`, do not touch `archive/`
+  or `docs/` unless the step says so.
 - No justification comments in code (`temporary`, `workaround`, `for now`, `TODO`): fix the cause, or raise
   a `Q-NN`.
 - Last act before handing back: set the sheet's `Next:` line to `orchestrator: verify <step ids>` (or
-  `read fixes of R-NN …`, `relay Q-NN`, `supply artifact for <step>`). Your hand-back is a pointer to what you wrote in the sheet plus the
-  real command output, not "tests pass".
+  `read fixes of R-NN …`, `relay Q-NN`, `supply artifact for <step>`). Your hand-back is a pointer to what you
+  wrote in the sheet plus the real command output, not "tests pass".

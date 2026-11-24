@@ -238,6 +238,7 @@ Templates are plain files in `templates/<profile>/`, same layout as the envelope
 there, add or remove files, then `husk apply` in each envelope to pick up new files (`--force` to
 overwrite edited ones). Placeholders: `{{PROJECT}}`, `{{DATE}}`, `{{REPO_IMPORTS}}`, `{{PROFILE}}`.
 A second profile = a second folder under `templates/`, chosen with `--profile <name>`.
+`npm run check` reports prose lines over 115 characters in the templates.
 
 A new block = a folder `templates/blocks/<name>/` with `AGENTS.part.md` (the section, starting with a
 `## ` heading) and any files in envelope layout. Nothing else to register.

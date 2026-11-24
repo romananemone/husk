@@ -34,11 +34,11 @@ Without subagents (a plain CLI), an implementer or reviewer is a separate headle
    names; the orchestrator writes the result into its `check:` from that person's words.
 5. **Verify.** Do not take the implementer's summary on trust: read the diff and check it against the step and
    the decisions. Rerun the gates only when you changed the tree after the implementer or its recorded output
-   does not add up; the reviewer reruns the recorded check anyway. Then the review (see `## Review` if the block is present). Update the
-   `Next:` line in the sheet header at every handoff: who acts next and on what. On resume, check `Next:`
-   against the sheet: the chunk's last verdict `CONTINUE` or `PASS_AFTER_FIXES` and no `R-NN` of it `open` →
-   brief the reviewer, or close the round yourself where the review block lets you; `STOP_OWNER` →
-   `(approach)` if the review block allows it, else wait for the owner.
+   does not add up; the reviewer reruns the recorded check anyway. Then the review (see `## Review` if the
+   block is present). Update the `Next:` line in the sheet header at every handoff: who acts next and on what.
+   On resume, check `Next:` against the sheet: the chunk's last verdict `CONTINUE` or `PASS_AFTER_FIXES` and no
+   `R-NN` of it `open` → brief the reviewer, or close the round yourself where the review block lets you;
+   `STOP_OWNER` → `(approach)` if the review block allows it, else wait for the owner.
 6. **Fix loop**, after `PASS_AFTER_FIXES` or `CONTINUE`. Findings go to a fresh implementer every round, never
    back into the context that wrote the code: it has grown, and the sheet carries what the fix needs (brief =
    IMPLEMENTER.md path + sheet path + `R-NN` ids, or the id of an answered `Q-NN` that changes code). You read

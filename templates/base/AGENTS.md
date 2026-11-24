@@ -2,7 +2,8 @@
 
 <!-- husk:base -->
 This folder is the process layer around the code. The code is a separate git repository in `repo/`.
-This file holds the process rules only. Code rules live in `repo/` (its own AGENTS.md / CLAUDE.md); read them before touching code.
+This file holds the process rules only. Code rules live in `repo/` (its own AGENTS.md / CLAUDE.md); read
+them before touching code.
 
 ## Layout
 

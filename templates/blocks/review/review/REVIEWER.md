@@ -34,18 +34,18 @@ under your round and set a still open one back to `open`; it counts as a finding
 counts as closed. Then look for new problems.
 
 For each problem: tier it by the severity table, cite `file:line`, and write the scenario: the input or state,
-and the wrong outcome. One problem = one finding, not one per occurrence, in one line: no account of what you checked and found
-right, and no `fix:` (that key is the implementer's).
+and the wrong outcome. One problem = one finding, not one per occurrence, in one line: no account of what you
+checked and found right, and no `fix:` (that key is the implementer's).
 
 Check in this order, stop writing when you run out of real problems:
 
 1. Does the diff do what the step says? Acceptance check met? Reproduce the step's check: rerun the recorded
    command and compare the result, or open the linked artifact (screenshot, log) and compare it with the claim.
-   A check slower than about a minute, and an artifact, you do not rerun: `git -C repo diff --stat <its @ sha> <your at:>`.
-   Nothing, or nothing the check exercises: the result stands. Anything else, or no `@ <sha>`: stale. A log's
-   time is no evidence. Different from the claim, stale, or no command and no artifact to check against: high
-   (the acceptance check is not met). A check recorded as an artifact counts as covered; a step with `by:` changes no code and is not
-   checked.
+   A check slower than about a minute, and an artifact, you do not rerun:
+   `git -C repo diff --stat <its @ sha> <your at:>`. Nothing, or nothing the check exercises: the result
+   stands. Anything else, or no `@ <sha>`: stale. A log's time is no evidence. Different from the claim, stale,
+   or no command and no artifact to check against: high (the acceptance check is not met). A check recorded as
+   an artifact counts as covered; a step with `by:` changes no code and is not checked.
 2. Can it lose or corrupt data, return a wrong result, crash, or expose something? High.
 3. Does it break a decision recorded in the sheet or `docs/`? High.
 4. Rare inputs, error paths, concurrency, empty and boundary values. Med, or high by consequence.
@@ -57,7 +57,8 @@ Things you could not verify (no database, no runtime, test needs a service) go i
 one line for the round, what and why. The next free `R-NN` / `X-NN` number is the highest in the sheet, or in
 its `closed rounds: … · last:` line, plus one.
 Problems outside the diff and the step, or there before the diff in untouched code, go into `X-NN`.
-A question only the owner can answer goes into `Q-NN · <step ids> · open · asked by reviewer, round N of <chunk> · <question>`.
+A question only the owner can answer goes into
+`Q-NN · <step ids> · open · asked by reviewer, round N of <chunk> · <question>`.
 
 ## Closure round
 
