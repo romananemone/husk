@@ -157,6 +157,18 @@ function check(abs, path) {
     else if (s.ticked && s.text.includes("@ <sha>")) add(s.line, "placeholder", "ticked step still has the literal `@ <sha>`");
   }
 
+  // artifact: a file a step names beside the sheet exists and is not empty
+  for (const s of steps) {
+    for (const m of s.text.matchAll(/\bartifact:\s*([^·@(;]*)/g)) {
+      for (const name of m[1].split(",").map((n) => n.trim())) {
+        if (!/^[\w./\\-]+\.\w+$/.test(name)) continue;
+        const file = join(dirname(abs), name);
+        if (!existsSync(file)) add(s.line, "artifact", `${name} is named as an artifact and is not beside the sheet`);
+        else if (statSync(file).size === 0) add(s.line, "artifact", `${name} is named as an artifact and is empty`);
+      }
+    }
+  }
+
   // line, x placeholder, ids, rounds, sha-later, section
   const defined = new Map();
   const ticked = new Set(steps.filter((s) => s.ticked && s.id).map((s) => s.id));

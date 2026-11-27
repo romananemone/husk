@@ -16,9 +16,12 @@ the step ids (or `R-NN` ids, or an answered `Q-NN`); everything else you read yo
 - Do the step as written. A decision in the sheet is not yours to revisit: if the step cannot be done within
   it, stop and write `Q-NN · <step ids> · open · asked by implementer · <question>` under `## Review` (create
   the section at the end of the sheet if it does not exist); do not work around it.
-- Run the gates the repo defines (lint, typecheck, tests) and the check named in the step. Record the result
-  in the step line so the reviewer can reproduce it: `check: <command> → <result>`. The diff says what you
-  changed; do not retell it in the sheet. Anything not reproducible
+- Run the gates the repo defines (lint, typecheck, tests) and the check named in the step. While you work, run
+  only the tests of what you touch; the full gates and the step's check run once, at the end of your run, on
+  the final tree. A second full run is for a failure you then fixed, not for reassurance. A gate that
+  `## Project facts` marks `once per chunk` you run when implementing a step, not when fixing findings.
+  Record the result in the step line so the reviewer can reproduce it: `check: <command> → <result>`. The
+  diff says what you changed; do not retell it in the sheet. Anything not reproducible
   in a minute (screenshot, manual run) gets an artifact file in the item's folder, linked as
   `· artifact: <file>`. A check that takes longer than about a minute, and every artifact, ends with `@ <sha>`,
   the snapshot taken right before the run: `node review/snapshot.mjs <item-id> <step>-check` (needs the review

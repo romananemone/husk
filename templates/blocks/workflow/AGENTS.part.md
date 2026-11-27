@@ -20,8 +20,9 @@ Without subagents (a plain CLI), an implementer or reviewer is a separate headle
    performs it. A step that hides, removes or restricts data states its check as an invariant over everything
    returned (`no response for <subject> contains <value>`), not as a list of fields. A step that changes
    behaviour names where it is tested (the interface the test goes through), agreed before the steps are
-   written; one place is the aim. Decisions that outlive the item go to `docs/`. **Only the orchestrator moves
-   or renames a sheet**, and never while a subagent is working on it.
+   written; one place is the aim. A step is sized for one implementer run of well under an hour: one that
+   would take longer, or that joins unrelated changes, is two steps. Decisions that outlive the item go to
+   `docs/`. **Only the orchestrator moves or renames a sheet**, and never while a subagent is working on it.
 4. **Implement.** Before the chunk's first edit, with the review block present, take the `Review base` snapshot
    (`## Review` → Snapshot) unless the header already names this chunk. One step (or a small batch) that
    changes code → one implementer subagent. Brief = the path of `workflow/IMPLEMENTER.md`, the sheet path and
@@ -43,7 +44,9 @@ Without subagents (a plain CLI), an implementer or reviewer is a separate headle
    back into the context that wrote the code: it has grown, and the sheet carries what the fix needs (brief =
    IMPLEMENTER.md path + sheet path + `R-NN` ids, or the id of an answered `Q-NN` that changes code). You read
    the fix diff against each scenario, then start the next round. Critical is not the same as hard: critical
-   findings also go to the implementer.
+   findings also go to the implementer. A gate that `## Project facts` marks `once per chunk` is not rerun on
+   fix rounds: when a fix touched what it covers, you run it once before the tick, on the tree the passing
+   round saw; red → back to the implementer, and the chunk is reviewed again.
 7. **Commit.** Who commits code is a project fact (`## Project facts` → Commits, or your own section of this
    file); if it is not written yet, ask the owner once and write it there. When the agent commits, the
    orchestrator does it, never the implementer: `git -C repo add -A && git -C repo commit -m …` (the tree

@@ -9,7 +9,8 @@ is yours, `husk apply` never replaces it.
 - **Read-only by default:** any INSERT / UPDATE / DELETE / DDL, any write to a shared service, only after
   explicit owner approval in the sheet.
 - **Accounts and secrets:** <where they live; never in the sheet or in docs>
-- **Checks that count as green:** <lint / typecheck / test commands as run in this project>
+- **Checks that count as green:** <lint / typecheck / test commands as run in this project; how long each
+  takes; the command that runs one file's tests; a gate too slow for every round is marked `once per chunk`>
 - **Verification helpers:** <feature map of the UI from the user's point of view, if any; scripted drivers
   for repeated checks (screenshot, page probe), if any>. Reuse them instead of writing a new driver per step.
 - **Known traps:** <one line each>
