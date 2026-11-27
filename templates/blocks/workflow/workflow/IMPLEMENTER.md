@@ -16,6 +16,10 @@ the step ids (or `R-NN` ids, or an answered `Q-NN`); everything else you read yo
 - Do the step as written. A decision in the sheet is not yours to revisit: if the step cannot be done within
   it, stop and write `Q-NN · <step ids> · open · asked by implementer · <question>` under `## Review` (create
   the section at the end of the sheet if it does not exist); do not work around it.
+- A step that grows is handed back, not finished at any cost. When it turns out to need a change in a part of
+  the code the step does not name, or you meet a failure that is not the step's (a flaky test, a broken
+  stand), do not fix it on the spot: write what you found under `## Findings`, finish what the step itself
+  asks if you still can, and say in the hand-back what is left.
 - Run the gates the repo defines (lint, typecheck, tests) and the check named in the step. While you work, run
   only the tests of what you touch; the full gates and the step's check run once, at the end of your run, on
   the final tree. A second full run is for a failure you then fixed, not for reassurance. A gate that

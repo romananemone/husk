@@ -24,7 +24,9 @@ Without subagents (a plain CLI), an implementer or reviewer is a separate headle
    would take longer, or that joins unrelated changes, is two steps. Decisions that outlive the item go to
    `docs/`. **Only the orchestrator moves or renames a sheet**, and never while a subagent is working on it.
 4. **Implement.** Before the chunk's first edit, with the review block present, take the `Review base` snapshot
-   (`## Review` → Snapshot) unless the header already names this chunk. One step (or a small batch) that
+   (`## Review` → Snapshot) unless the header already names this chunk. Before a session's first implementer,
+   run the `Preflight` command of `## Project facts` if one is written; red → no brief goes out until it is
+   green or the owner says go. One step (or a small batch) that
    changes code → one implementer subagent. Brief = the path of `workflow/IMPLEMENTER.md`, the sheet path and
    the step ids, not a retelling. The implementer records each check reproducibly in the step line
    (`check: pytest -q → 48 passed`, or `· artifact: s2-settings.png` in the item's folder for anything not

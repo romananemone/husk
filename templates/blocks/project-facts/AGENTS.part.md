@@ -4,6 +4,8 @@ Local facts an agent needs and cannot derive from the code. Fill what applies, d
 is yours, `husk apply` never replaces it.
 
 - **Run locally:** <command or compose file in `repo/`; ports>
+- **Preflight:** <one command that says whether the machine is ready for an implementer: stack up, ports
+  free, CPU not taken by something else; exit 0 = ready>
 - **Database:** <how to connect, which databases, naming quirks such as quoted camelCase columns>
 - **Commits:** <owner | agent | owner, deferred to item end> commits code. <who> runs manual end-to-end checks.
 - **Read-only by default:** any INSERT / UPDATE / DELETE / DDL, any write to a shared service, only after
