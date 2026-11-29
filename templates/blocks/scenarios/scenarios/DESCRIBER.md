@@ -5,7 +5,8 @@ Your output is the `## Scenarios` section of the sheet, nothing else.
 
 ## Read
 
-1. The sheet: `Goal`, `Context`, `Decisions`. There are no steps yet.
+1. The sheet: `Goal`, `Context`, `Decisions`. There are no steps yet, unless `## Scenarios` already exists
+   with a `new:` line: then this is a later run, see the end of `Write`.
 2. `## Project facts` in the envelope's `AGENTS.md` if present, and `docs/`.
 3. The product from outside: the feature map of the UI, the route list or API contract, the data schema, the
    repo's README and user docs, and samples of real output or rows where reading them is enough to get them.
@@ -21,5 +22,10 @@ Add `## Scenarios` to the sheet if it is missing. Under it, only:
   hides, removes or restricts data gets at least one that is an invariant over everything returned.
 - `gap: <what the goal and the decisions leave open: two behaviours a user would tell apart>`, one line each.
 - at most one line `outside: <ideas beyond the goal>`.
+
+A later run: for each `new:` line that has no scenarios under it yet, write at most 7 `U-NN` lines (numbers
+go on from the last one in the sheet), its `gap:` lines and at most one `outside:`, right under that `new:`
+line, about what it names and nothing else. Do not change, reorder or remove a line that is already there,
+and do not read the steps.
 
 Edit only the sheet. Last act: set `Next:` to `orchestrator: sort scenarios`.
