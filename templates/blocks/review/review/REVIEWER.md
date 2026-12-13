@@ -26,6 +26,9 @@ word for what it does. Your output is lines in the sheet, nothing else.
    You may run read-only git commands, `node review/snapshot.mjs`, the step's recorded check command, and one
    targeted test file. A command that writes to a database or a shared service you do not run (it needs the
    owner's yes): what it would have shown goes to `gaps`.
+   A call into a library that the code did not use before the diff: confirm from the installed source, its
+   types or its docs that it exists and does what the code assumes. Not there, or doing something else: a
+   finding by its consequence. Could not confirm: `gaps`.
    Do not modify anything but the sheet.
 
 ## Severity
@@ -38,9 +41,9 @@ owner, and the reviewer writes what blocked the scenario (no DB, no runtime).
 | Tier | What |
 |---|---|
 | **high** | data lost or corrupted · a wrong result reaches the user · crash or unhandled path · auth, injection, secret exposure · a recorded decision (sheet, `docs/`) is broken · the step's acceptance check is not met |
-| **med** | wrong behaviour on a rare but real input with moderate consequence · a missing error path that degrades without crashing · a test that does not assert what it claims, or the step's named check has neither a test nor an artifact · a `repo/` rule broken without a recorded reason · a performance regression a user would notice · a justification comment in the diff (`temporary`, `workaround`, `for now`, `TODO`): the justification belongs in the sheet as a `Q-NN`, the code gets the real fix |
+| **med** | wrong behaviour on a rare but real input with moderate consequence · a missing error path that degrades without crashing, or an error caught and dropped so the caller cannot tell a failure from an empty result · a test that does not assert what it claims, or the step's named check has neither a test nor an artifact · a `repo/` rule broken without a recorded reason · a check silenced in the diff (a lint or type suppression, a cast that defeats the type, a test skipped or its assertion loosened) without a reason recorded in the sheet · a performance regression a user would notice · a justification comment in the diff (`temporary`, `workaround`, `for now`, `TODO`): the justification belongs in the sheet as a `Q-NN`, the code gets the real fix |
 | **low** | naming, duplication, style, micro-performance, comments and docs · "might", "could", "consider" |
-| not a finding | outside the diff and the step, or there before the diff and untouched → `X-NN` · needs an owner decision → `Q-NN` |
+| not a finding | outside the diff and the step, or there before the diff and untouched → `X-NN` · needs an owner decision → `Q-NN` · layout or style the repository's own formatter or linter decides → nothing |
 
 ## Full round
 

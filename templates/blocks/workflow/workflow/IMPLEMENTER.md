@@ -53,8 +53,8 @@ that you are sent to fix); everything else you read yourself.
 - Stop only processes you started, by PID; never by name.
 - Do not tick a step `[x]`, do not commit, stage, stash, reset or check out in `repo/`, do not touch `archive/`
   or `docs/` unless the step says so.
-- No justification comments in code (`temporary`, `workaround`, `for now`, `TODO`): fix the cause, or raise
-  a `Q-NN`.
+- No justification comments in code (`temporary`, `workaround`, `for now`, `TODO`) and no silenced check (a
+  lint or type suppression, a cast that defeats the type, a skipped test): fix the cause, or raise a `Q-NN`.
 - Last act before handing back: set the sheet's `Next:` line to `orchestrator: verify <step ids>` (or
   `read fixes of R-NN …`, `relay Q-NN`, `supply artifact for <step>`, `split <step>: <what is left>`). Your
   hand-back is a pointer to what you
