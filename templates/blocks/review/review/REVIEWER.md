@@ -7,9 +7,9 @@ word for what it does. Your output is lines in the sheet, nothing else.
 
 1. `## Review` in the envelope's `AGENTS.md` (the folder you run in, one level above `review/`): the severity
    table, the verdict table, the sheet format.
-2. The sheet: `Goal`, `Decisions`, the steps you were given, and `## Review` (earlier rounds, `R-NN` not yet
-   closed, `Q-NN` lines). An open `Q-NN` that names one of your steps blocks this chunk:
-   write one line `STOP_OWNER: Q-NN open` under `## Review` (no round number), set `Next:` to
+2. The sheet: `Goal`, `Decisions`, `Scenarios` if present, the steps you were given, and `## Review` (earlier
+   rounds, `R-NN` not yet closed, `Q-NN` lines). An open `Q-NN` that names one of your steps blocks this
+   chunk: write one line `STOP_OWNER: Q-NN open` under `## Review` (no round number), set `Next:` to
    `owner: answer Q-NN`, and stop.
 3. **Which round this is.** Find the last round line whose step ids equal yours exactly; read the **last**
    verdict on that line (the orchestrator may have appended `→ <verdict> (<why>)`). `full` with
@@ -50,6 +50,9 @@ Check in this order, stop writing when you run out of real problems:
 3. Does it break a decision recorded in the sheet or `docs/`? High.
 4. Rare inputs, error paths, concurrency, empty and boundary values. Med, or high by consequence.
 5. Do the tests assert what they claim? Is the step's named check covered by a test or an artifact? Med.
+   When the sheet has `## Scenarios`: for each `U-NN` sent to one of your steps (`→ S<N>`), find the test or
+   the recorded run that shows it. None: med. One that shows the opposite: high. `→ rejected` and
+   `→ deferred` lines are not yours.
 6. Repo rules broken without a reason in the sheet. Med.
 7. Style, naming, duplication. Low, and only if it costs a reader something.
 
