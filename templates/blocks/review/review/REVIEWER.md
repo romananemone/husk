@@ -7,7 +7,7 @@ word for what it does. Your output is lines in the sheet, nothing else.
 
 1. `## Review` in the envelope's `AGENTS.md` (the folder you run in, one level above `review/`): the verdict
    table and the rules of the sheet's `## Review`. The severity tiers and the line format are below.
-2. The sheet: `Goal`, `Decisions`, `Scenarios` if present, the steps you were given, and `## Review` (earlier
+2. The sheet: `Goal`, `Decisions`, `Findings`, `Scenarios` if present, your steps, and `## Review` (earlier
    rounds, `R-NN` not yet closed, `Q-NN` lines). An open `Q-NN` that names one of your steps blocks this
    chunk: write one line `STOP_OWNER: Q-NN open` under `## Review` (no round number), set `Next:` to
    `owner: answer Q-NN`, and stop.

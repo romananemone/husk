@@ -29,7 +29,7 @@ const slash = (p) => p.replace(/\\/g, "/");
 const chars = (s) => Array.from(s).length;
 const isPlaceholder = (s) => /<[^>]*>/.test(s);
 // `pending`, alone or with a note after it, is a promise; `pending orders shown` and `pending-orders.png` are not.
-const isPending = (s) => /^pending\s*(?:$|[^\w\s])/.test(s.trim()) && !/^pending[-.]\w/.test(s.trim());
+const isPending = (s) => /^pending\s*(?:$|[(@]|[—–-]\s)/i.test(s.trim());
 
 function discover() {
   const dir = join(envelope, "work");
@@ -171,7 +171,8 @@ function check(abs, path) {
   for (const s of steps) {
     if (!s.ticked) continue;
     // `check: …` or `check (command in steps/S1.md): …`
-    const result = /\bcheck(?:\s*\([^)]*\))?:([^·]*)/.exec(s.text)?.[1].trim();
+    // The last one: a step's own text may hold the words `check:` too.
+    const result = [...s.text.matchAll(/\bcheck(?:\s*\([^)]*\))?:([^·]*)/g)].pop()?.[1].trim();
     if (!result || isPending(result)) add(s.line, "check", "ticked step has no `check:` result");
     if (/\bgate:[^·]*→\s*FAILED\b/i.test(s.text)) add(s.line, "gate", "ticked step has a gate recorded as FAILED");
   }
@@ -212,11 +213,12 @@ function check(abs, path) {
     if (/^\s*- X-\d+\b/.test(l) && /\|\s*Owner TODO\s*\|/.test(l)) add(line, "placeholder", "X line still carries the template's alternatives");
 
     // A scenario sent to a step names a step of this sheet.
-    // The outcome follows the last arrow outside brackets: step ids and then nothing, or a note set off by
-    // punctuation. `→ S20 → rejected: …` is rejected; `→ S3 bucket listed` is not sorted yet.
-    const outcome = /^\s*-? ?U-\d+ ·/.test(l) && l.replace(/\([^)]*\)/g, "").split("→").pop();
-    const sent = outcome && /^\s*(S\d+[A-Za-z]*(?:\s*,\s*S\d+[A-Za-z]*)*)\s*(?:$|[^\w\s])/.exec(outcome);
-    if (sent) for (const id of sent[1].split(/\s*,\s*/)) if (!known.has(id)) add(line, "scenario", `scenario is sent to ${id}, which is not a step of this sheet`);
+    // Sorting appends `→ S<N>` or `→ rejected: …` / `→ deferred: …`. Read as sent: the last arrow, outside
+    // brackets, that leads to step ids and then to nothing or to punctuation (`→ S3 bucket`, `→ S3-ready` are
+    // text), unless some arrow of the line rejects or defers.
+    const arrows = /^\s*-? ?U-\d+ ·/.test(l) ? l.replace(/\([^)]*\)|\[[^\]]*\]/g, "").split("→").slice(1).map((a) => a.trim()) : [];
+    const sent = !arrows.some((a) => /^(rejected|deferred):/.test(a)) && arrows.map((a) => /^(S\d+[A-Za-z]*(?:\s*(?:,\s*|-)S\d+[A-Za-z]*)*)\s*(?:$|[^\w\s-])/.exec(a)).filter(Boolean).pop();
+    if (sent) for (const id of sent[1].split(/\s*,\s*/).flatMap(chunkSteps)) if (!known.has(id)) add(line, "scenario", `scenario is sent to ${id}, which is not a step of this sheet`);
 
     // A decision that copies the answer of a `Q-NN` starts with its id too: that is a reference.
     const def = /^\s*- (R-\d+) (?:high|med|low) ·/.exec(l) ?? /^\s*-? ?([QXU]-\d+) ·/.exec(l);

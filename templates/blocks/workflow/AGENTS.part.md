@@ -36,7 +36,7 @@ Without subagents (a plain CLI), an implementer or reviewer is a separate headle
    again); without, no `@`. A step that changes no code is performed by whoever the step names; the
    orchestrator writes the result into its `check:` from that person's words. An implementer that stopped
    half-way (a dead session, a pause) leaves a tree that is still the item's: brief a fresh one with the same
-   ids it was sent (steps, `R-NN` or `Q-NN`).
+   ids it was sent (steps, `R-NN`, `Q-NN`, a `## Findings` line).
 5. **Verify.** Do not take the implementer's summary on trust: read the diff and check it against the step and
    the decisions. Rerun the gates only when you changed the tree after the implementer or its recorded output
    does not add up; the reviewer reruns the recorded check anyway. An implementer that handed back with

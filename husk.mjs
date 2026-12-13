@@ -397,11 +397,19 @@ function cmdNew(args) {
   // failing post-checkout hook), so what is undone is found by looking, not by the exit code.
   let triedWorktree = false;
   let branchExisted = true;
+  // Git spells the path its own way (slashes, the case of a drive letter, a link or a short name resolved),
+  // hence the folding and the second spelling. A registration that was there before this call (the folder
+  // of an old worktree deleted by hand, a drive not plugged in) is not this call's to remove.
+  const fold = (p) => (process.platform === "win32" || process.platform === "darwin" ? resolve(p).toLowerCase() : resolve(p));
+  const spellings = [repo, join(realpathSync.native(envelope), REPO_DIR)].map(fold);
+  const registered = () => gitQuiet(source, "worktree", "list", "--porcelain").split("\n").some((l) => l.startsWith("worktree ") && spellings.includes(fold(l.slice(9))));
+  let registeredBefore = false;
   try {
     if (args.clone) {
       git(envelope, "clone", "-q", args.clone, REPO_DIR);
     } else {
       branchExisted = git(source, "branch", "--list", branch) !== "";
+      registeredBefore = registered();
       triedWorktree = true;
       git(source, ...(branchExisted ? ["worktree", "add", repo, branch] : ["worktree", "add", "-b", branch, repo]));
     }
@@ -412,15 +420,9 @@ function cmdNew(args) {
     }
     initEnvelope(envelope, args);
   } catch (error) {
-    // The path was absent or empty before this call, so a worktree registered at it is this call's. A branch
-    // is this call's only when it did not exist before.
+    // A branch is this call's only when it did not exist before.
     const left = [];
-    // Git spells the path its own way (slashes, the case of a drive letter, a link resolved), hence the
-    // folding and the second spelling, taken while the envelope folder still exists.
-    const fold = (p) => (process.platform === "win32" || process.platform === "darwin" ? resolve(p).toLowerCase() : resolve(p));
-    const spellings = [repo, join(realpathSync(envelope), REPO_DIR)].map(fold);
-    const registered = () => gitQuiet(source, "worktree", "list", "--porcelain").split("\n").some((l) => l.startsWith("worktree ") && spellings.includes(fold(l.slice(9))));
-    if (triedWorktree) {
+    if (triedWorktree && !registeredBefore) {
       try {
         if (registered()) gitQuiet(source, "worktree", "remove", "--force", repo);
       } catch {}
@@ -436,7 +438,7 @@ function cmdNew(args) {
     }
     if (triedWorktree) {
       try {
-        if (registered()) left.push(`the worktree registration of ${repo} in ${source}`);
+        if (!registeredBefore && registered()) left.push(`the worktree registration of ${repo} in ${source}`);
         if (!branchExisted && gitQuiet(source, "branch", "--list", branch) !== "") gitQuiet(source, "branch", "-D", branch);
       } catch {
         left.push(`maybe branch ${branch} in ${source}`);

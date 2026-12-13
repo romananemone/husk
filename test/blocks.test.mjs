@@ -173,8 +173,16 @@ test("lint reports each broken rule by its name", () => {
   assert.equal(lint(SHEET.replace("check: npm test → 3 passed", "check: pending orders displayed")).code, 0);
   assert.equal(lint(SHEET.replace("sha: abc1234", "artifact: pending-orders.png · sha: abc1234"), { "pending-orders.png": "x" }).code, 0);
   assert.deepEqual(lint(SHEET.replace("sha: abc1234", "artifact: ok.png, pending (owner) · sha: abc1234"), { "ok.png": "x" }).rules, ["artifact"]);
-  // A note after the step, with an arrow of its own or without, does not hide where the scenario is sent.
   assert.deepEqual(lint(SHEET.replace("check: npm test → 3 passed", "check: pending @ abc1234")).rules, ["check"]);
+  assert.deepEqual(lint(SHEET.replace("check: npm test → 3 passed", "check: Pending")).rules, ["check"]);
+  assert.equal(lint(SHEET.replace("check: npm test → 3 passed", "by: owner · check: pending, then approved by owner")).code, 0);
+  // The step's own words may hold `check:`; the result is the last one.
+  assert.equal(lint(SHEET.replace("S1 — a", "S1 — show the status check: pending, then done")).code, 0);
+  assert.deepEqual(lint(SHEET.replace("S1 — a · check: npm test → 3 passed", "S1 — add an integrity check: compare rows · check: pending")).rules, ["check"]);
+  assert.equal(lint(SHEET.replace("sha: abc1234", "artifact: pending/shot.png · sha: abc1234")).rules.includes("artifact"), true);
+  // A note after the step, with an arrow of its own or without, does not hide where the scenario is sent.
+  for (const tail of ["S9, see Q-01 → answered", "S9 [x → y]", "S2-S3"]) assert.deepEqual(lint(SHEET + `\n## Scenarios\n\n- U-01 · a → b → ${tail}\n`).rules, ["scenario"], tail);
+  for (const tail of ["S3-compatible URL is returned", "rejected: goal changed 2026-01-02, was → S9", "S1-S2"]) assert.equal(lint(SHEET + `\n## Scenarios\n\n- U-01 · a → b → ${tail}\n`).code, 0, tail);
   assert.deepEqual(lint(SHEET.replace("sha: abc1234", "artifact: pending — waiting for owner · sha: abc1234")).rules, ["artifact"]);
   // A scenario not sorted yet may describe an outcome that starts like a step id.
   assert.equal(lint(SHEET + "\n## Scenarios\n\n- U-01 · operator opens storage → S3 bucket listed\n- U-02 · a → b → S2 (fallback → S9)\n").code, 0);
@@ -222,6 +230,28 @@ test("lint checks that a named artifact exists and is not empty", () => {
   assert.deepEqual(lint(SHEET.replace("check: pending", "artifact: `login (2).png` @ abc1234")).rules, ["artifact"]);
   assert.deepEqual(lint(SHEET.replace("check: pending", "artifact: `transcript` @ abc1234")).rules, ["artifact"]);
   assert.equal(lint(SHEET.replace("check: pending", "artifact: `login (2).png` @ abc1234"), { "login (2).png": "x" }).code, 0);
+});
+
+test("lint finds the snapshot pins left on a done sheet before it moves to the archive", () => {
+  const dir = envelope("lint");
+  const item = join(dir, "work", "001-x");
+  const repo = join(dir, "repo");
+  mkdirSync(item, { recursive: true });
+  mkdirSync(repo);
+  const git = (...args) => execFileSync("git", ["-C", repo, ...args], { env: ENV, encoding: "utf8" }).trim();
+  git("init", "-q");
+  writeFileSync(join(repo, "a.txt"), "a\n");
+  git("add", "-A");
+  git("commit", "-q", "-m", "first");
+  git("update-ref", `refs/husk/${dir.split(/[\\/]/).pop()}/001-x/S1`, "HEAD");
+  const done = SHEET.replace("Status: active", "Status: done");
+  writeFileSync(join(item, "SHEET.md"), SHEET);
+  assert.equal(node(join(dir, "lint", "sheet.mjs")).code, 0, "an active item keeps its pins");
+  writeFileSync(join(item, "SHEET.md"), done);
+  assert.match(node(join(dir, "lint", "sheet.mjs")).out, /pins: 1 snapshot pin\(s\) left/);
+  // Refs that cannot be read are a problem, not a clean sheet.
+  rmSync(join(repo, ".git"), { recursive: true, force: true });
+  assert.match(node(join(dir, "lint", "sheet.mjs")).out, /pins: could not read the snapshot pins/);
 });
 
 test("lint treats an unknown section as a note, and a missing sheet as an error of its own", () => {

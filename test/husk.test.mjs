@@ -319,6 +319,22 @@ test("new --clone of a repository without commits leaves nothing behind", () => 
   assert.ok(!existsSync(dir));
 });
 
+test("a worktree registration that was there before the call is left alone", () => {
+  const source = join(ROOT, "source-stale");
+  mkdirSync(source);
+  writeFileSync(join(source, "a.txt"), "a\n");
+  git(source, "init", "-q");
+  git(source, "add", "-A");
+  git(source, "commit", "-q", "-m", "first");
+  const dir = join(ROOT, "wt-stale");
+  git(source, "worktree", "add", "-q", "-b", "old", join(dir, "repo"));
+  rmSync(dir, { recursive: true, force: true });
+  const r = husk("new", dir, "--worktree", source, "--branch", "old");
+  assert.equal(r.code, 1, r.out);
+  assert.equal(git(source, "worktree", "list").split("\n").length, 2, "the old registration is still there");
+  assert.match(git(source, "branch", "--list", "old"), /old/);
+});
+
 test("new --worktree makes an envelope on a branch", () => {
   const source = join(ROOT, "source");
   mkdirSync(source);

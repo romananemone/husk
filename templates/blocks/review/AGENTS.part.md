@@ -30,7 +30,7 @@ sheet's `<id>`). No sha printed = it failed, stop. A diff is always snapshot to 
 
 **When:** a chunk (one step, or the steps named for a batch) is implemented, its gates are green (one that
 `## Project facts` marks `once per chunk` ran before the first round and is recorded as a `gate:` entry; the
-orchestrator reruns it before the commit if the code changed since, not for every fix round), and
+orchestrator reruns it before the commit, or the tick, if the code changed since, not for every fix round), and
 every step's check is recorded reproducibly (command + result, or an artifact file); a check slower than
 about a minute and every artifact carry `@ <sha>`, the snapshot they ran on (`<step>-check`). A step whose
 artifact is `pending (<who>)` waits for that person before review. Only chunks that change or add files git tracks
@@ -76,7 +76,7 @@ last verdict on the line is the one that counts**:
   owner's edit, the fix of a `once per chunk` gate that went red), until the tick. The next round is full.
   Before a closure the change is in its diff anyway; what a closure does not see is acceptance that grew (a
   `U-NN` sent to the chunk after its full round): then `(changed)` goes on the chunk's last round line if
-  that is a `PASS` of either kind.
+  that is a `PASS` or a `PASS_AFTER_FIXES`.
 
 **Fix loop**, after `PASS_AFTER_FIXES` or `CONTINUE`. The implementer fixes every `R-NN`, reruns the step's
 check and **replaces the result in the step line**, sets `open → fixed` with

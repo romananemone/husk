@@ -14,8 +14,8 @@ outside: write `new: <what was added>` under `## Scenarios`, one line, then brie
 It writes scenarios for that line only and leaves the sorted ones as they are. A sorted scenario the changed
 goal no longer wants is yours to close: `→ rejected: goal changed <date>` in place of its step, and a
 finding about nothing but it becomes `skipped (U-NN rejected)`. A scenario sent to a chunk that already had
-its full round reopens it when its last round passed: `→ CONTINUE (changed)` on that
-round's line (`## Review`).
+its full round reopens it when its last round is `PASS` or `PASS_AFTER_FIXES`:
+`→ CONTINUE (changed)` on that round's line (`## Review`).
 
 It writes `## Scenarios` in the sheet and sets `Next:` to `orchestrator: sort scenarios`. Sort it yourself, no
 review loop: append to each `U-NN` that has no outcome yet either `→ S<N>` (a step still open, or a new one;
