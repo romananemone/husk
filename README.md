@@ -184,7 +184,8 @@ Commit the envelope first; every step below is then one `git diff` to read.
 2. Note what you tuned inside block sections (model names, limits): `git diff` after step 3 shows it.
 3. `husk apply --force`, then `git diff`: put back the tuning from step 2, check that your own sections are
    intact, commit.
-4. Active sheets: add the header lines the template has now (`Review base`, `Next:`), then apply the sheet
+4. Active sheets: a sheet that is a single file `work/<id>-<slug>.md` moves to `work/<id>-<slug>/SHEET.md`.
+   Then add the header lines the template has now (`Review base`, `Next:`), then apply the sheet
    rules of `AGENTS.md` to each: closed steps, closed review rounds, raw evidence and replaced decisions
    move to files beside the sheet. Move text, do not rewrite it; the bytes of the sheet plus the new files
    should equal the old sheet plus the pointer lines. Commit per sheet.

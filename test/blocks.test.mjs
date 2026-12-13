@@ -125,7 +125,7 @@ function lint(text, files = {}) {
   writeFileSync(join(item, "SHEET.md"), text);
   for (const [name, content] of Object.entries(files)) writeFileSync(join(item, name), content);
   const r = node(join(dir, "lint", "sheet.mjs"));
-  return { ...r, rules: [...r.out.matchAll(/^\S+:\d+ ([\w-]+):/gm)].map((m) => m[1]) };
+  return { ...r, rules: [...r.out.matchAll(/^.+?:\d+ ([\w-]+): /gm)].map((m) => m[1]) };
 }
 
 test("lint passes a sheet in the template's form", () => {
@@ -161,6 +161,14 @@ test("lint reports each broken rule by its name", () => {
   // Scenario ids are unique like the others, and a scenario sent to a real step is fine.
   assert.ok(lint(SHEET + "\n## Scenarios\n\n- U-01 · a → b → S2\n- U-01 · c → d → rejected: no\n").rules.includes("id"));
   assert.equal(lint(SHEET + "\n## Scenarios\n\n- U-01 · a → b → S1, S2\n- U-02 · c → d → rejected: no\ngap: e → D-01\n").code, 0);
+  // A ticked step needs a result, not an empty field or a promise of one.
+  assert.deepEqual(lint(SHEET.replace("check: npm test → 3 passed", "check:")).rules, ["check"]);
+  assert.deepEqual(lint(SHEET.replace("check: npm test → 3 passed", "check: pending")).rules, ["check"]);
+  // What follows the last arrow is the outcome: a rejected scenario whose text names a step is not sent to it.
+  assert.equal(lint(SHEET + "\n## Scenarios\n\n- U-01 · buyer reads model → S20 → rejected: outside\n").code, 0);
+  // An answer copied to Decisions is a reference; the same step id twice is a duplicate.
+  assert.equal(lint(SHEET.replace("## Steps", "## Decisions\n\n- Q-01 · yes, as asked\n\n## Steps") + "- Q-01 · S2 · answered · asked by reviewer · q · answer: yes\n").code, 0);
+  assert.ok(lint(SHEET.replace("- [ ] S2", "- [ ] S1")).rules.includes("id"));
   for (const [rule, text] of Object.entries(cases)) {
     const r = lint(text);
     assert.equal(r.code, 1, `${rule}: ${r.out}`);
@@ -196,6 +204,11 @@ test("lint checks that a named artifact exists and is not empty", () => {
   writeFileSync(join(item, "logs", "run.log"), "x");
   assert.equal(node(join(dir, "lint", "sheet.mjs")).code, 0);
   assert.equal(lint(SHEET.replace("check: pending", "artifact: pending (owner)")).code, 0);
+  // A ticked step cannot still wait for its artifact; a name in backticks is read whole, brackets and all.
+  assert.deepEqual(lint(SHEET.replace("sha: abc1234", "artifact: pending (owner) · sha: abc1234")).rules, ["artifact"]);
+  assert.deepEqual(lint(SHEET.replace("check: pending", "artifact: `login (2).png` @ abc1234")).rules, ["artifact"]);
+  assert.deepEqual(lint(SHEET.replace("check: pending", "artifact: `transcript` @ abc1234")).rules, ["artifact"]);
+  assert.equal(lint(SHEET.replace("check: pending", "artifact: `login (2).png` @ abc1234"), { "login (2).png": "x" }).code, 0);
 });
 
 test("lint treats an unknown section as a note, and a missing sheet as an error of its own", () => {
@@ -251,7 +264,7 @@ test("a pin is never moved: a taken label gets .2, the same tree gets nothing ne
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1100);
   assert.equal(snap("001-x", "S1"), first);
   const other = spawnSync(process.execPath, [join(repo, "..", "review", "snapshot.mjs"), "001-x", "S1"], {
-    env: { ...ENV, GIT_AUTHOR_EMAIL: "bot@ci", GIT_COMMITTER_NAME: "ci" },
+    env: { ...ENV, GIT_AUTHOR_NAME: "bot", GIT_AUTHOR_EMAIL: "bot@ci", GIT_COMMITTER_NAME: "ci", GIT_COMMITTER_EMAIL: "ci@ci", GIT_AUTHOR_DATE: "2001-01-01T00:00:00Z", GIT_COMMITTER_DATE: "2002-02-02T00:00:00Z", GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: "log.showSignature", GIT_CONFIG_VALUE_0: "true" },
     encoding: "utf8",
   });
   assert.equal(other.stdout.trim(), first);

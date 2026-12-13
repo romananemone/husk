@@ -16,20 +16,21 @@ sheet's `<id>`). No sha printed = it failed, stop. A diff is always snapshot to 
 `git -C repo diff <base> <snapshot of now>`.
 
 - `Review base` (sheet header, written `<sha> (S1-S2)`) = snapshot the orchestrator takes **before the chunk's
-  first edit**, label = the chunk ids. The ids are fixed then: steps added later form the next chunk. Not
-  retaken when the header already names this chunk (a resumed session). Missed: the previous chunk's last
-  `at:`, else the commit before the chunk's first change.
+  first edit**, label = the chunk ids. The ids are fixed then: steps added later form the next chunk (a
+  blocker the `workflow` block adds excepted). Not retaken when the header already names this chunk (a resumed
+  session). Missed: the previous chunk's last `at:`, else the commit before the chunk's first change.
 - `at:` (on every round line) = the snapshot the round's author took and reviewed, label `<chunk>-r<N>`. A closure
   round diffs from the `at:` of the full round before it, so nothing written in between escapes review.
 - **A chunk passes on the tree its `PASS` round saw.** Before the tick, and again when the next `Review base`
   is taken, `git -C repo diff --stat <that at:> <snapshot of now>` should print nothing. If it prints
-  something, the orchestrator reads it and decides: a file a tool rewrote → restore it; formatting, a comment
-  or a pull → one line in `## Findings`; behaviour → `(changed)` before the tick; after the tick, the next
-  chunk's `Review base` is that `at:` instead of a fresh snapshot, so the difference is reviewed with it.
+  something, the orchestrator reads it and decides: a file only a tool rewrote → undo that rewrite;
+  formatting, a comment or a pull → one line in `## Findings`; behaviour → `(changed)` before the tick; after
+  the tick, the next chunk's `Review base` is that `at:` instead of a fresh snapshot, so the difference is
+  reviewed with it.
 
 **When:** a chunk (one step, or the steps named for a batch) is implemented, its gates are green (one that
 `## Project facts` marks `once per chunk` ran before the first round and is recorded as a `gate:` entry; the
-orchestrator reruns it before the tick, not for every fix round), and
+orchestrator reruns it before the tick if the code changed since, not for every fix round), and
 every step's check is recorded reproducibly (command + result, or an artifact file); a check slower than
 about a minute and every artifact carry `@ <sha>`, the snapshot they ran on (`<step>-check`). A step whose
 artifact is `pending (<who>)` waits for that person before review. Only chunks that change or add files git tracks
@@ -73,7 +74,8 @@ last verdict on the line is the one that counts**:
   stays `(owner)`'s.
 - `(changed)`: `CONTINUE` on a `PASS` when the chunk's behaviour changed after it (an answered `Q-NN`, an
   owner's edit, the fix of a `once per chunk` gate that went red), until the tick. The next round is full.
-  Before a closure the change is in its diff anyway.
+  Before a closure the change is in its diff anyway; what a closure does not see is acceptance that grew
+  (a `U-NN` sent to the chunk after its full round): then `(changed)` goes on the `PASS_AFTER_FIXES` too.
 
 **Fix loop**, after `PASS_AFTER_FIXES` or `CONTINUE`. The implementer fixes every `R-NN`, reruns the step's
 check and **replaces the result in the step line**, sets `open → fixed` with
@@ -92,8 +94,8 @@ A fix of a finding whose scenario can be run comes with a test that fails withou
   then looks for new problems. An `R-NN` still open counts as a finding of the round.
 - `R-NN` lines are never deleted or reworded. The implementer changes only `open → fixed` and appends
   `fix: …` (and `test: …`, `tried: …`); a reviewer sets `fixed → open` on one still open. `skipped` is written
-  by the orchestrator and counts as `closed`: with the owner's word, or as `skipped (U-NN deferred)` on a
-  finding about nothing but a scenario it deferred (`scenarios` block).
+  by the orchestrator and counts as `closed`: with the owner's word, or as `skipped (U-NN deferred)` /
+  `(U-NN rejected)` on a finding about nothing but a scenario it deferred or the goal dropped (`scenarios`).
 - When the last step of a chunk closes, the orchestrator moves the chunk's rounds, every line as written, to
   `review-closed.md` beside the sheet. One line under `## Review` keeps the numbering:
   `closed rounds: review-closed.md · last: R-14 X-06`. `Q-NN` lines stay in the sheet.

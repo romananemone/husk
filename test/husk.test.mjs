@@ -49,7 +49,8 @@ test("wrap moves the code to repo/ and commits a clean envelope", () => {
 
 test("apply on a fresh envelope writes nothing", () => {
   const dir = envelope();
-  const stamp = () => ["AGENTS.md", "work/_TEMPLATE.md", "husk.json"].map((f) => statSync(join(dir, f)).mtimeMs).join();
+  const files = git(dir, "ls-files").split("\n").filter((f) => f !== "repo");
+  const stamp = () => files.map((f) => statSync(join(dir, f)).mtimeMs).join();
   const before = stamp();
   for (const flags of [[], ["--force"]]) {
     const r = husk("apply", dir, ...flags);
@@ -118,8 +119,61 @@ test("a file that differs from its template only in line endings is not a differ
   husk("add", "review", dir);
   const file = join(dir, "review", "REVIEWER.md");
   writeFileSync(file, readFileSync(file, "utf8").replace(/\r?\n/g, "\r\n"));
+  const agents = read(dir, "AGENTS.md").replace(/\r?\n/g, "\r\n");
+  writeFileSync(join(dir, "AGENTS.md"), agents);
   const r = husk("apply", dir, "--force");
-  assert.doesNotMatch(r.out, /wrote\s+review[\\/]REVIEWER\.md|differs/);
+  assert.equal(r.code, 0, r.err);
+  assert.match(r.out, /kept\s+review[\\/]REVIEWER\.md/);
+  assert.doesNotMatch(r.out, /wrote\s+review[\\/]REVIEWER\.md|differs|updated/);
+  assert.match(readFileSync(file, "utf8"), /\r\n/, "the file keeps its line endings");
+  assert.equal(read(dir, "AGENTS.md"), agents);
+  // Removing a section from a CRLF file leaves no stray blank lines and no mixed endings.
+  assert.equal(husk("remove", "review", dir).code, 0);
+  assert.ok(!existsSync(file), "the CRLF copy of an unchanged template is removed");
+  assert.doesNotMatch(read(dir, "AGENTS.md"), /[^\r]\n|(\r\n){3}/);
+});
+
+test("a block name is matched exactly, whatever the file system does with case", () => {
+  const dir = envelope();
+  const r = husk("add", "Project-Facts", dir);
+  assert.equal(r.code, 1);
+  assert.match(r.err, /no block Project-Facts/);
+  assert.deepEqual(JSON.parse(read(dir, "husk.json")).blocks, []);
+});
+
+test("add of a block already listed leaves husk.json as the owner formatted it", () => {
+  const dir = envelope();
+  husk("add", "lint", dir);
+  const compact = JSON.stringify(JSON.parse(read(dir, "husk.json")));
+  writeFileSync(join(dir, "husk.json"), compact);
+  assert.match(husk("add", "lint", dir, "--dry-run").out, /kept\s+husk\.json/);
+  assert.equal(husk("add", "lint", dir).code, 0);
+  assert.equal(read(dir, "husk.json"), compact);
+});
+
+test("an owner's base seed is never read, so one that cannot be read does not stop apply", () => {
+  const dir = envelope();
+  rmSync(join(dir, "docs", "README.md"));
+  mkdirSync(join(dir, "docs", "README.md"));
+  const r = husk("apply", dir, "--force");
+  assert.equal(r.code, 0, r.err);
+});
+
+test("a worktree that git made and then reported as failed is undone too", () => {
+  const source = join(ROOT, "source-hook");
+  mkdirSync(source);
+  writeFileSync(join(source, "a.txt"), "a\n");
+  git(source, "init", "-q");
+  git(source, "add", "-A");
+  git(source, "commit", "-q", "-m", "first");
+  writeFileSync(join(source, ".git", "hooks", "post-checkout"), "#!/bin/sh\nexit 1\n", { mode: 0o755 });
+  const dir = join(ROOT, "wt-hook");
+  const r = husk("new", dir, "--worktree", source, "--branch", "feat-hook");
+  assert.equal(r.code, 1, r.out);
+  assert.match(r.err, /left nothing behind/);
+  assert.ok(!existsSync(dir));
+  assert.equal(git(source, "branch", "--list", "feat-hook"), "");
+  assert.equal(git(source, "worktree", "list").split("\n").length, 1);
 });
 
 test("add --dry-run says that husk.json would change", () => {
@@ -184,7 +238,7 @@ test("new --clone that fails leaves no folder behind", () => {
   assert.ok(!existsSync(dir));
 });
 
-test("new that fails after the worktree exists leaves the source repository as it was", () => {
+test("new that fails before the worktree is made leaves the source repository as it was", () => {
   const source = join(ROOT, "source-rollback");
   mkdirSync(source);
   writeFileSync(join(source, "a.txt"), "a\n");

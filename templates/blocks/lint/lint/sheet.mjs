@@ -4,6 +4,13 @@
 //   node lint/sheet.mjs [<sheet>...]    a sheet (.md), or an item folder (its SHEET.md); no argument = every
 //                                       sheet under work/ of this envelope (not _TEMPLATE.md, not BACKLOG.md)
 //
+// Rules: header (Status, Opened, Next) · size, step-line, line (the limits) · placeholder (template text in a
+// ticked step) · check (a ticked step has a result after `check:`) · gate (a ticked step with a gate recorded
+// as FAILED) · artifact (a named file exists beside the sheet and is not empty; none still pending on a ticked
+// step) · scenario (`→ S<N>` names a step of the sheet) · id (step, R, Q, X, U ids are unique) ·
+// closed-rounds, running (rounds) · sha-later (in a done sheet) · pins (snapshot pins left on a done or
+// archived item) · section (a note only).
+//
 // Output: `<path>:<line> <rule>: <message>` per problem, then one summary line per sheet.
 // Exit 1 when any sheet has a problem; notes do not count.
 import { execFileSync } from "node:child_process";
@@ -56,11 +63,12 @@ function chunkSteps(text) {
 }
 
 // Pins sit under the item id the orchestrator passed to snapshot.mjs: the heading's id or the item's folder name
-// (the file's stem for a file sheet). One message per id that still has refs.
-function pinProblems(abs, lines) {
+// (the file's stem for a file sheet). One message per id that still has refs. Checked for a sheet under
+// archive/, and for a done one under work/ (the lint run before the move to archive).
+function pinProblems(abs, lines, done) {
   const full = resolve(abs);
   let dir = dirname(full);
-  while (basename(dir) !== "archive") {
+  while (basename(dir) !== "archive" && !(done && basename(dir) === "work")) {
     const up = dirname(dir);
     if (up === dir) return [];
     dir = up;
@@ -81,7 +89,7 @@ function pinProblems(abs, lines) {
         .split("\n")
         .filter(Boolean);
     } catch {
-      return [];
+      return [`could not read the snapshot pins in ${slash(repo)} (git failed)`];
     }
     if (refs.length) found.push(`${refs.length} snapshot pin(s) left under ${prefix}; run: node review/snapshot.mjs --drop ${id}`);
   }
@@ -161,18 +169,20 @@ function check(abs, path) {
   for (const s of steps) {
     if (!s.ticked) continue;
     // `check: …` or `check (command in steps/S1.md): …`
-    if (!/\bcheck(?:\s*\([^)]*\))?:\s*\S/.test(s.text)) add(s.line, "check", "ticked step has no `check:` result");
+    if (!/\bcheck(?:\s*\([^)]*\))?:\s*(?!pending\b)[^\s·]/.test(s.text)) add(s.line, "check", "ticked step has no `check:` result");
     if (/\bgate:[^·]*→\s*FAILED\b/i.test(s.text)) add(s.line, "gate", "ticked step has a gate recorded as FAILED");
   }
 
   // artifact: a file a step names beside the sheet exists and is not empty. A step still open may name the
   // file it plans to make: it is checked once it is ticked or the artifact carries its `@ <sha>`.
   for (const s of steps) {
-    for (const m of s.text.matchAll(/\bartifact:\s*([^·@(;]*)(@)?/g)) {
+    // A name in backticks is taken whole, whatever it holds; outside backticks the list ends at `·`, `@`, `(`, `;`.
+    for (const m of s.text.matchAll(/\bartifact:\s*((?:`[^`]*`|[^·@(;`])*)(@)?/g)) {
+      if (s.ticked && /^pending\b/.test(m[1])) add(s.line, "artifact", "ticked step has an artifact still pending");
       if (!s.ticked && !m[2]) continue;
-      for (const part of m[1].split(",")) {
-        // A name in backticks is taken whole (it may hold spaces); a bare one ends at the first space.
-        const name = /^`([^`]+\.[A-Za-z]\w*)`/.exec(part.trim())?.[1] ?? /^[\w./\\-]+\.[A-Za-z]\w*/.exec(part.trim())?.[0];
+      for (const part of m[1].match(/(?:`[^`]*`|[^,`])+/g) ?? []) {
+        // In backticks any name counts; a bare one ends at the first space and needs an extension to be read as a file.
+        const name = /^`([^`]+)`/.exec(part.trim())?.[1] ?? /^[\w./\\-]+\.[A-Za-z]\w*/.exec(part.trim())?.[0];
         if (!name) continue;
         const file = join(dirname(abs), name);
         if (name.split(/[\\/]/).includes("..")) add(s.line, "artifact", `${name} is outside the item's folder`);
@@ -185,7 +195,11 @@ function check(abs, path) {
   // line, x placeholder, ids, rounds, sha-later, section
   const defined = new Map();
   const ticked = new Set(steps.filter((s) => s.ticked && s.id).map((s) => s.id));
-  const known = new Set(steps.filter((s) => s.id).map((s) => s.id));
+  const known = new Set();
+  for (const s of steps) {
+    if (s.id && known.has(s.id)) add(s.line, "id", `step ${s.id} is defined again`);
+    if (s.id) known.add(s.id);
+  }
   lines.forEach((l, i) => {
     const line = i + 1;
     if (!stepStart.has(i) && chars(l) > MAX_LINE_CHARS) add(line, "line", `line is ${chars(l)} characters, over ${MAX_LINE_CHARS}`);
@@ -194,11 +208,13 @@ function check(abs, path) {
     if (/^\s*- X-\d+\b/.test(l) && /\|\s*Owner TODO\s*\|/.test(l)) add(line, "placeholder", "X line still carries the template's alternatives");
 
     // A scenario sent to a step names a step of this sheet.
-    const sent = /^\s*-? ?U-\d+ ·.*→\s*(S\d+[A-Za-z]*(?:\s*,\s*S\d+[A-Za-z]*)*)/.exec(l);
+    // The outcome is what follows the last arrow: `→ S20 → rejected: …` is a rejected scenario.
+    const sent = /^\s*-? ?U-\d+ ·/.test(l) && /^\s*(S\d+[A-Za-z]*(?:\s*,\s*S\d+[A-Za-z]*)*)\s*(?:[(·].*)?$/.exec(l.slice(l.lastIndexOf("→") + 1));
     if (sent) for (const id of sent[1].split(/\s*,\s*/)) if (!known.has(id)) add(line, "scenario", `scenario is sent to ${id}, which is not a step of this sheet`);
 
+    // A decision that copies the answer of a `Q-NN` starts with its id too: that is a reference.
     const def = /^\s*- (R-\d+) (?:high|med|low) ·/.exec(l) ?? /^\s*-? ?([QXU]-\d+) ·/.exec(l);
-    if (def) {
+    if (def && sectionOf[i] !== "Decisions") {
       if (defined.has(def[1])) add(line, "id", `${def[1]} is defined again (first at line ${defined.get(def[1])})`);
       else defined.set(def[1], line);
     }
@@ -217,7 +233,7 @@ function check(abs, path) {
     if (heading && !SECTIONS.includes(heading[1].trim())) add(line, "section", `note: section \`${heading[1].trim()}\` is not in the template`, true);
   });
 
-  for (const pin of pinProblems(abs, lines)) add(1, "pins", pin);
+  for (const pin of pinProblems(abs, lines, status?.value === "done")) add(1, "pins", pin);
 
   problems.sort((a, b) => a.line - b.line);
   for (const p of problems) console.log(`${path}:${p.line} ${p.rule}: ${p.message}`);

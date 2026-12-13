@@ -35,6 +35,9 @@ function writeFile(path, text) {
   writeFileSync(path, text);
 }
 
+// Line endings are not a difference: a checkout may turn either side into CRLF.
+const lf = (s) => s.replace(/\r\n/g, "\n");
+
 function fail(message) {
   console.error(`husk: ${message}`);
   process.exit(1);
@@ -150,8 +153,11 @@ function copyTemplates(src, envelope, vars, { force, skip = [], block = false })
     const target = join(envelope, rel);
     const text = render(readFileSync(join(src, rel), "utf8"), vars);
     const seed = SEEDS.includes(rel);
-    // Line endings are not a difference: a checkout may turn either side into CRLF.
-    const lf = (s) => s.replace(/\r\n/g, "\n");
+    // A base seed that exists is the owner's whatever it holds: it is not even read.
+    if (seed && !block && existsSync(target)) {
+      skipped.push(rel);
+      continue;
+    }
     const same = existsSync(target) && lf(readFileSync(target, "utf8")) === lf(text);
     if (existsSync(target) && (!force || seed || same)) {
       const differs = (!seed || block) && !same;
@@ -198,9 +204,11 @@ function availableBlocks() {
   return existsSync(BLOCKS_DIR) ? readdirSync(BLOCKS_DIR, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name) : [];
 }
 
+// The name is matched exactly: a file system that ignores case would find `Project-Facts` and the name
+// would then miss every list of this file.
 function blockDir(name) {
   const dir = join(BLOCKS_DIR, name);
-  if (!existsSync(dir)) fail(`no block ${name}; available: ${availableBlocks().join(", ") || "none"}`);
+  if (!availableBlocks().includes(name)) fail(`no block ${name}; available: ${availableBlocks().join(", ") || "none"}`);
   return dir;
 }
 
@@ -231,7 +239,7 @@ function upsertSection(envelope, name, section, { force }) {
   const found = findSection(text, name);
   if (found) {
     const current = text.slice(found.start, found.end);
-    if (current === section) return "same";
+    if (lf(current) === lf(section)) return "same";
     if (!force) return "differs";
     writeFile(path, text.slice(0, found.start) + section + text.slice(found.end));
     return "updated";
@@ -252,9 +260,10 @@ function removeSection(envelope, name) {
   const text = readFileSync(path, "utf8");
   const found = findSection(text, name);
   if (!found) return false;
-  const before = text.slice(0, found.start).replace(/\n+$/, "\n\n");
-  const after = text.slice(found.end).replace(/^\n+/, "");
-  writeFileSync(path, `${before}${after}`.replace(/\n+$/, "\n"));
+  const eol = text.includes("\r\n") ? "\r\n" : "\n";
+  const before = text.slice(0, found.start).replace(/(\r?\n)+$/, eol + eol);
+  const after = text.slice(found.end).replace(/^(\r?\n)+/, "");
+  writeFileSync(path, `${before}${after}`.replace(/(\r?\n)+$/, eol));
   return true;
 }
 
@@ -384,16 +393,17 @@ function cmdNew(args) {
   mkdirSync(envelope, { recursive: true });
   const repo = join(envelope, REPO_DIR);
   const branch = args.branch ?? basename(envelope).replace(/[^A-Za-z0-9._\/-]+/g, "-");
-  let madeBranch = false;
-  let madeWorktree = false;
+  // Set before `worktree add` runs: git may make the branch and the worktree and still exit non-zero (a
+  // failing post-checkout hook), so what is undone is found by looking, not by the exit code.
+  let triedWorktree = false;
+  let branchExisted = true;
   try {
     if (args.clone) {
       git(envelope, "clone", "-q", args.clone, REPO_DIR);
     } else {
-      const exists = git(source, "branch", "--list", branch) !== "";
-      git(source, ...(exists ? ["worktree", "add", repo, branch] : ["worktree", "add", "-b", branch, repo]));
-      madeWorktree = true;
-      madeBranch = !exists;
+      branchExisted = git(source, "branch", "--list", branch) !== "";
+      triedWorktree = true;
+      git(source, ...(branchExisted ? ["worktree", "add", repo, branch] : ["worktree", "add", "-b", branch, repo]));
     }
     try {
       gitQuiet(repo, "rev-parse", "--verify", "HEAD");
@@ -402,11 +412,13 @@ function cmdNew(args) {
     }
     initEnvelope(envelope, args);
   } catch (error) {
-    // Only a worktree and a branch this call really made are undone: a refused `worktree add` may mean the
-    // path or the branch is someone else's.
-    if (madeWorktree) {
+    // The path was absent or empty before this call, so a worktree registered at it is this call's. A branch
+    // is this call's only when it did not exist before.
+    const left = [];
+    const registered = () => gitQuiet(source, "worktree", "list", "--porcelain").split("\n").some((l) => l.startsWith("worktree ") && resolve(l.slice(9)) === repo);
+    if (triedWorktree) {
       try {
-        gitQuiet(source, "worktree", "remove", "--force", repo);
+        if (registered()) gitQuiet(source, "worktree", "remove", "--force", repo);
       } catch {}
     }
     // The envelope folder was absent or empty before this call, so what is in it now is this call's. The
@@ -418,12 +430,17 @@ function cmdNew(args) {
         for (const dir of madeParents) rmdirSync(dir);
       } catch {}
     }
-    if (madeBranch) {
+    if (triedWorktree) {
       try {
-        gitQuiet(source, "branch", "-D", branch);
-      } catch {}
+        gitQuiet(source, "worktree", "prune");
+        if (registered()) left.push(`the worktree registration of ${repo} in ${source}`);
+        if (!branchExisted && gitQuiet(source, "branch", "--list", branch) !== "") gitQuiet(source, "branch", "-D", branch);
+      } catch {
+        left.push(`maybe branch ${branch} in ${source}`);
+      }
     }
-    fail(`new failed and left nothing behind: ${error.message.split("\n")[0]}`);
+    if (existsSync(envelope) && (!envelopeExisted || readdirSync(envelope).length)) left.push(envelope);
+    fail(`new failed and left ${left.length ? `behind: ${left.join(", ")}` : "nothing behind"}: ${error.message.split("\n")[0]}`);
   }
 }
 
@@ -455,7 +472,8 @@ function cmdAdd(args) {
   report(name, addBlock(envelope, name, vars, args));
   const listed = (marker.blocks ?? []).includes(name);
   if (dryRun) return console.log(listed ? `kept    husk.json (lists ${name})` : `wrote   husk.json (adds ${name} to its blocks)`);
-  marker.blocks = [...new Set([...(marker.blocks ?? []), name])];
+  if (listed) return;
+  marker.blocks = [...(marker.blocks ?? []), name];
   writeMarker(envelope, marker);
 }
 
@@ -471,7 +489,7 @@ function cmdRemove(args) {
     if (rel === SECTION_FILE) continue;
     const target = join(envelope, rel);
     if (!existsSync(target)) continue;
-    if (readFileSync(target, "utf8").replace(/\r\n/g, "\n") === render(readFileSync(join(src, rel), "utf8"), vars)) {
+    if (lf(readFileSync(target, "utf8")) === lf(render(readFileSync(join(src, rel), "utf8"), vars))) {
       rmSync(target);
       console.log(`removed ${rel}`);
       for (let dir = dirname(target); dir !== envelope && readdirSync(dir).length === 0; dir = dirname(dir)) rmSync(dir, { recursive: true });

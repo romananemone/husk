@@ -24,7 +24,8 @@ word for what it does. Your output is lines in the sheet, nothing else.
 5. The code rules of the repository, whichever exist: `repo/AGENTS.md`, `repo/CLAUDE.md`, `repo/.cursorrules`.
 6. The diff, then the surrounding code it touches. Follow calls, read the tests it adds or changes.
    You may run read-only git commands, `node review/snapshot.mjs`, the step's recorded check command, and one
-   targeted test file.
+   targeted test file. A command that writes to a database or a shared service you do not run (it needs the
+   owner's yes): what it would have shown goes to `gaps`.
    Do not modify anything but the sheet.
 
 ## Severity
@@ -61,15 +62,15 @@ Check in this order, stop writing when you run out of real problems:
    or no command and no artifact to check against: high (the acceptance check is not met). A check recorded as
    an artifact counts as covered; a step with `by:` changes no code and is not checked. A `U-NN` sent to the
    step is judged under 5, not here. A `gate:` entry on a step line is the orchestrator's own run of a
-   slow gate: a failed one is high, and it is never stale to you, because the orchestrator reruns it before
-   the tick.
+   slow gate: a failed one is high, and it is never stale to you: the orchestrator reruns it before the
+   tick when the code changed.
 2. Can it lose or corrupt data, return a wrong result, crash, or expose something? High.
 3. Does it break a decision recorded in the sheet or `docs/`? High.
 4. Rare inputs, error paths, concurrency, empty and boundary values. Med, or high by consequence.
 5. Do the tests assert what they claim? Is the step's named check covered by a test or an artifact? Med.
    When the sheet has `## Scenarios`: for each `U-NN` sent to one of your steps (`→ S<N>`), find the test or
    the recorded run that shows it. None: med. One that shows the opposite: high. `→ rejected` and
-   `→ deferred` lines are not yours.
+   `→ deferred` lines are not yours, nor is one sent to a step with `by:` (its `check:` names it).
 6. Repo rules broken without a reason in the sheet. Med.
 7. Style, naming, duplication. Low, and only if it costs a reader something.
 

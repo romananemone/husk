@@ -49,7 +49,7 @@ if (first === "--drop") {
     const tree = git(["write-tree"], env);
     // Identity and dates are fixed (the dates are HEAD's), whatever the session's environment says: the same
     // tree on the same HEAD is then the same sha whoever takes it and when, so a repeated label keeps its pin.
-    const date = git(["log", "-1", "--format=%cI", "HEAD"]);
+    const date = git(["-c", "log.showSignature=false", "log", "-1", "--format=%cI", "HEAD"]);
     const who = { NAME: "husk", EMAIL: "husk@localhost", DATE: date };
     const stamp = Object.fromEntries(["AUTHOR", "COMMITTER"].flatMap((r) => Object.entries(who).map(([k, v]) => [`GIT_${r}_${k}`, v])));
     const sha = git(["commit-tree", tree, "-p", "HEAD", "-m", "snapshot"], stamp);
