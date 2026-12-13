@@ -157,16 +157,25 @@ function check(abs, path) {
     else if (s.ticked && s.text.includes("@ <sha>")) add(s.line, "placeholder", "ticked step still has the literal `@ <sha>`");
   }
 
+  // check, gate: a ticked step has its check recorded, and no gate of it is recorded as failed
+  for (const s of steps) {
+    if (!s.ticked) continue;
+    if (!/\bcheck:\s*\S/.test(s.text)) add(s.line, "check", "ticked step has no `check:` result");
+    if (/\bgate:[^·]*→\s*FAILED\b/i.test(s.text)) add(s.line, "gate", "ticked step has a gate recorded as FAILED");
+  }
+
   // artifact: a file a step names beside the sheet exists and is not empty. A step still open may name the
   // file it plans to make: it is checked once it is ticked or the artifact carries its `@ <sha>`.
   for (const s of steps) {
     for (const m of s.text.matchAll(/\bartifact:\s*([^·@(;]*)(@)?/g)) {
       if (!s.ticked && !m[2]) continue;
       for (const part of m[1].split(",")) {
-        const name = /^[\w./\\-]+\.[A-Za-z]\w*/.exec(part.trim().replace(/^`/, ""))?.[0];
+        // A name in backticks is taken whole (it may hold spaces); a bare one ends at the first space.
+        const name = /^`([^`]+\.[A-Za-z]\w*)`/.exec(part.trim())?.[1] ?? /^[\w./\\-]+\.[A-Za-z]\w*/.exec(part.trim())?.[0];
         if (!name) continue;
         const file = join(dirname(abs), name);
-        if (!existsSync(file)) add(s.line, "artifact", `${name} is named as an artifact and is not beside the sheet`);
+        if (name.split(/[\\/]/).includes("..")) add(s.line, "artifact", `${name} is outside the item's folder`);
+        else if (!existsSync(file) || !statSync(file).isFile()) add(s.line, "artifact", `${name} is named as an artifact and is not beside the sheet`);
         else if (statSync(file).size === 0) add(s.line, "artifact", `${name} is named as an artifact and is empty`);
       }
     }
@@ -183,7 +192,11 @@ function check(abs, path) {
 
     if (/^\s*- X-\d+\b/.test(l) && /\|\s*Owner TODO\s*\|/.test(l)) add(line, "placeholder", "X line still carries the template's alternatives");
 
-    const def = /^\s*- (R-\d+) (?:high|med|low) ·/.exec(l) ?? /^\s*- ([QX]-\d+) ·/.exec(l);
+    // A scenario sent to a step names a step of this sheet.
+    const sent = /^\s*-? ?U-\d+ ·.*→\s*(S\d+[A-Za-z]*(?:\s*,\s*S\d+[A-Za-z]*)*)/.exec(l);
+    if (sent) for (const id of sent[1].split(/\s*,\s*/)) if (!known.has(id)) add(line, "scenario", `scenario is sent to ${id}, which is not a step of this sheet`);
+
+    const def = /^\s*- (R-\d+) (?:high|med|low) ·/.exec(l) ?? /^\s*-? ?([QXU]-\d+) ·/.exec(l);
     if (def) {
       if (defined.has(def[1])) add(line, "id", `${def[1]} is defined again (first at line ${defined.get(def[1])})`);
       else defined.set(def[1], line);

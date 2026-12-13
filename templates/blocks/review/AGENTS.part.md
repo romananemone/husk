@@ -28,11 +28,11 @@ sheet's `<id>`). No sha printed = it failed, stop. A diff is always snapshot to 
   chunk's `Review base` is that `at:` instead of a fresh snapshot, so the difference is reviewed with it.
 
 **When:** a chunk (one step, or the steps named for a batch) is implemented, its gates are green (one that
-`## Project facts` marks `once per chunk` ran before the first round and is recorded as the step's `gate:`;
-the orchestrator reruns it before the tick, not for every fix round), and
+`## Project facts` marks `once per chunk` ran before the first round and is recorded as a `gate:` entry; the
+orchestrator reruns it before the tick, not for every fix round), and
 every step's check is recorded reproducibly (command + result, or an artifact file); a check slower than
 about a minute and every artifact carry `@ <sha>`, the snapshot they ran on (`<step>-check`). A step whose
-artifact is `pending (<who>)` waits for that person before review. Only chunks that change files git tracks
+artifact is `pending (<who>)` waits for that person before review. Only chunks that change or add files git tracks
 in `repo/` are reviewed, docs included; any other step closes on its recorded check alone.
 
 **Brief = three things, nothing else:** the path of `review/REVIEWER.md`, the path of the sheet, the step ids
@@ -122,8 +122,8 @@ A fix of a finding whose scenario can be run comes with a test that fails withou
   `fix: …` (and `test: …`, `tried: …`); a reviewer sets `fixed → open` on one still open. `skipped` is written
   by the orchestrator and counts as `closed`: with the owner's word, or as `skipped (U-NN deferred)` on a
   finding about nothing but a scenario it deferred (`scenarios` block).
-- When a step closes, the orchestrator moves the rounds of its chunk, unchanged, to `review-closed.md` beside
-  the sheet. The round lines stay, and one line under `## Review` keeps the numbering:
+- When the last step of a chunk closes, the orchestrator moves the chunk's rounds, every line as written, to
+  `review-closed.md` beside the sheet. One line under `## Review` keeps the numbering:
   `closed rounds: review-closed.md · last: R-14 X-06`. `Q-NN` lines stay in the sheet.
 - `gaps` is one line: what could not be checked and why. Not a list of what was checked.
 - `Q-NN`: anyone writes `Q-NN · <step ids or none> · open · asked by <who> · <question>`. The orchestrator

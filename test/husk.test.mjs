@@ -1,7 +1,7 @@
 // Smoke tests of the CLI: each runs husk.mjs as a process against folders in the system temp directory.
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, test } from "node:test";
@@ -49,10 +49,15 @@ test("wrap moves the code to repo/ and commits a clean envelope", () => {
 
 test("apply on a fresh envelope writes nothing", () => {
   const dir = envelope();
-  const r = husk("apply", dir);
-  assert.equal(r.code, 0, r.err);
-  assert.doesNotMatch(r.out, /^(wrote|updated|added)/m);
+  const stamp = () => ["AGENTS.md", "work/_TEMPLATE.md", "husk.json"].map((f) => statSync(join(dir, f)).mtimeMs).join();
+  const before = stamp();
+  for (const flags of [[], ["--force"]]) {
+    const r = husk("apply", dir, ...flags);
+    assert.equal(r.code, 0, r.err);
+    assert.doesNotMatch(r.out, /^(wrote|updated|added)/m);
+  }
   assert.equal(git(dir, "status", "--porcelain"), "");
+  assert.equal(stamp(), before, "no file was rewritten");
 });
 
 test("add puts a block's files and section in, remove takes them out again", () => {
@@ -105,7 +110,28 @@ test("apply --force refreshes husk text and never the owner's", () => {
   assert.match(now, /## My own section\n\nkeep me/);
   assert.equal(read(dir, "docs/README.md"), "my docs\n");
   assert.equal(read(dir, "archive/INDEX.md"), "my index\n");
-  assert.notEqual(read(dir, "review/REVIEWER.md"), "stale\n");
+  assert.equal(read(dir, "review/REVIEWER.md"), readFileSync(join(dirname(HUSK), "templates", "blocks", "review", "review", "REVIEWER.md"), "utf8"));
+});
+
+test("a file that differs from its template only in line endings is not a difference", () => {
+  const dir = envelope();
+  husk("add", "review", dir);
+  const file = join(dir, "review", "REVIEWER.md");
+  writeFileSync(file, readFileSync(file, "utf8").replace(/\r?\n/g, "\r\n"));
+  const r = husk("apply", dir, "--force");
+  assert.doesNotMatch(r.out, /wrote\s+review[\\/]REVIEWER\.md|differs/);
+});
+
+test("add --dry-run says that husk.json would change", () => {
+  const dir = envelope();
+  assert.match(husk("add", "lint", dir, "--dry-run").out, /wrote\s+husk\.json \(adds lint/);
+});
+
+test("new on a drive that does not exist fails instead of hanging", { skip: process.platform !== "win32" }, () => {
+  const letter = [..."QRSTUVWXYZ"].find((l) => !existsSync(`${l}:\\`));
+  if (!letter) return;
+  const r = spawnSync(process.execPath, [HUSK, "new", `${letter}:\\jobs\\a`, "--clone", join(ROOT, "no-such-repo")], { cwd: ROOT, env: ENV, encoding: "utf8", timeout: 20000 });
+  assert.equal(r.status, 1, `signal ${r.signal}`);
 });
 
 test("apply --dry-run reports and writes nothing", () => {
@@ -218,7 +244,8 @@ test("an initial commit that git refuses leaves the envelope built and staged", 
   assert.match(r.stdout, /the initial commit was refused/);
   assert.ok(existsSync(join(dir, "AGENTS.md")));
   assert.equal(read(dir, "repo/code.txt"), "code\n");
-  assert.match(git(dir, "status", "--porcelain"), /^A  AGENTS\.md$/m);
+  const staged = git(dir, "status", "--porcelain");
+  for (const f of ["AGENTS.md", ".gitmodules", "husk.json", "repo"]) assert.match(staged, new RegExp(`^A  ${f.replace(".", "\\.")}$`, "m"), f);
 });
 
 test("new --clone of a repository without commits leaves nothing behind", () => {

@@ -47,11 +47,12 @@ if (first === "--drop") {
     else git(["read-tree", "HEAD"], env);
     git(["-c", "core.safecrlf=false", "add", "-A"], env);
     const tree = git(["write-tree"], env);
-    const identity = ["-c", "user.name=husk", "-c", "user.email=husk@localhost"];
-    // The dates are HEAD's, not now: the same tree on the same HEAD is then the same sha whenever it is taken,
-    // so a label repeated on an unchanged tree keeps its pin.
+    // Identity and dates are fixed (the dates are HEAD's), whatever the session's environment says: the same
+    // tree on the same HEAD is then the same sha whoever takes it and when, so a repeated label keeps its pin.
     const date = git(["log", "-1", "--format=%cI", "HEAD"]);
-    const sha = git([...identity, "commit-tree", tree, "-p", "HEAD", "-m", "snapshot"], { ...env, GIT_AUTHOR_DATE: date, GIT_COMMITTER_DATE: date });
+    const who = { NAME: "husk", EMAIL: "husk@localhost", DATE: date };
+    const stamp = Object.fromEntries(["AUTHOR", "COMMITTER"].flatMap((r) => Object.entries(who).map(([k, v]) => [`GIT_${r}_${k}`, v])));
+    const sha = git(["commit-tree", tree, "-p", "HEAD", "-m", "snapshot"], stamp);
     if (first) pin(sha);
     console.log(sha);
   } finally {

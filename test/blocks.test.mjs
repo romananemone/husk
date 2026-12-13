@@ -152,7 +152,13 @@ test("lint reports each broken rule by its name", () => {
     running: SHEET + "- round 2 · S2 · full · 2026-01-03 · running\n",
     "closed-rounds": SHEET.replace("- [ ] S2", "- [x] S2"),
     "sha-later": SHEET.replace("Status: active", "Status: done").replace("sha: abc1234", "sha: later"),
+    check: SHEET.replace(" · check: npm test → 3 passed", ""),
+    gate: SHEET.replace("sha: abc1234", "gate: pnpm e2e → FAILED · sha: abc1234"),
+    scenario: SHEET + "\n## Scenarios\n\n- U-01 · owner opens x → sees y → S9\n",
   };
+  // Scenario ids are unique like the others, and a scenario sent to a real step is fine.
+  assert.ok(lint(SHEET + "\n## Scenarios\n\n- U-01 · a → b → S2\n- U-01 · c → d → rejected: no\n").rules.includes("id"));
+  assert.equal(lint(SHEET + "\n## Scenarios\n\n- U-01 · a → b → S1, S2\n- U-02 · c → d → rejected: no\ngap: e → D-01\n").code, 0);
   for (const [rule, text] of Object.entries(cases)) {
     const r = lint(text);
     assert.equal(r.code, 1, `${rule}: ${r.out}`);
@@ -169,6 +175,14 @@ test("lint checks that a named artifact exists and is not empty", () => {
   // The name may stand in backticks or be followed by a description.
   assert.deepEqual(lint(SHEET.replace("check: pending", "artifact: `s2.png` @ abc1234")).rules, ["artifact"]);
   assert.deepEqual(lint(SHEET.replace("check: pending", "artifact: s3.png — the login page @ abc1234")).rules, ["artifact"]);
+  assert.deepEqual(lint(SHEET.replace("check: pending", "artifact: `login screen.png` @ abc1234")).rules, ["artifact"]);
+  assert.equal(lint(SHEET.replace("check: pending", "artifact: `login screen.png` @ abc1234"), { "login screen.png": "x" }).code, 0);
+  // Another item's file and a folder of that name are not this item's artifact.
+  assert.match(lint(SHEET.replace("check: pending", "artifact: ../other/shot.png @ abc1234")).out, /outside the item's folder/);
+  const folder = envelope("lint");
+  mkdirSync(join(folder, "work", "001-x", "shot.png"), { recursive: true });
+  writeFileSync(join(folder, "work", "001-x", "SHEET.md"), SHEET.replace("check: pending", "artifact: shot.png @ abc1234"));
+  assert.match(node(join(folder, "lint", "sheet.mjs")).out, /shot\.png is named as an artifact and is not beside the sheet/);
   const dir = envelope("lint");
   const item = join(dir, "work", "001-x");
   mkdirSync(join(item, "logs"), { recursive: true });
@@ -220,6 +234,8 @@ test("snapshot holds the tree as it is, untracked files included, and touches no
   assert.equal(git("show", `${sha}:new.txt`), "new");
   assert.equal(git("status", "--porcelain"), before);
   assert.equal(readFileSync(join(repo, "tracked.txt"), "utf8"), "two\n");
+  assert.equal(readFileSync(join(repo, "new.txt"), "utf8"), "new\n");
+  assert.equal(git("diff", "--cached", "--name-only"), "", "the real index holds nothing new");
   assert.equal(git("for-each-ref", "refs/husk"), "", "no pin without an item id");
 });
 
@@ -229,9 +245,14 @@ test("a pin is never moved: a taken label gets .2, the same tree gets nothing ne
   const first = snap("001-x", "S1");
   assert.equal(refs().length, 1);
   assert.match(refs()[0], new RegExp(`/001-x/S1 ${first}$`));
-  // A later second must not change the sha of an unchanged tree.
+  // A later second, or another identity in the environment, must not change the sha of an unchanged tree.
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1100);
   assert.equal(snap("001-x", "S1"), first);
+  const other = spawnSync(process.execPath, [join(repo, "..", "review", "snapshot.mjs"), "001-x", "S1"], {
+    env: { ...ENV, GIT_AUTHOR_EMAIL: "bot@ci", GIT_COMMITTER_NAME: "ci" },
+    encoding: "utf8",
+  });
+  assert.equal(other.stdout.trim(), first);
   assert.equal(refs().length, 1);
 
   writeFileSync(join(repo, "tracked.txt"), "changed\n");

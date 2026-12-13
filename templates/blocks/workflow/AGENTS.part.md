@@ -33,24 +33,23 @@ Without subagents (a plain CLI), an implementer or reviewer is a separate headle
    reproducible in a minute; with the review block it ends `@ <sha>`). When it cannot make the artifact
    itself (no scripted driver), it writes `artifact: pending (<who>)` and hands back; the orchestrator or the
    owner supplies it before the review, and with the review block the orchestrator takes its `@ <sha>`
-   snapshot when it files it; without, no `@`. A step that changes no code is performed by whoever the step
-   names; the orchestrator writes the result into its `check:` from that person's words.
+   snapshot when it files it, provided the code has not changed since the artifact was made (else it is made
+   again); without, no `@`. A step that changes no code is performed by whoever the step names; the
+   orchestrator writes the result into its `check:` from that person's words. An implementer that stopped
+   half-way (a dead session, a pause) leaves a tree that is still the item's: brief a fresh one with the same
+   step ids.
 5. **Verify.** Do not take the implementer's summary on trust: read the diff and check it against the step and
    the decisions. Rerun the gates only when you changed the tree after the implementer or its recorded output
    does not add up; the reviewer reruns the recorded check anyway. An implementer that handed back with
-   `Next: … split <step>` did part of it: before any review, narrow the step's text to what was done and make
-   what is left a new step; a failure that was not the step's becomes a step or an `Owner TODO` line, and the
-   chunk waits for it while it keeps a gate red. A gate that `## Project facts` marks `once per chunk` is
-   yours alone: run it once the chunk's steps are implemented, before the first round, with its output in a
-   log beside the sheet, and again before the tick when a fix touched what it covers. Its result is one entry
-   of the chunk's last step, beside the step's own `check:`, replaced at every run:
-   `gate: <command> → <result> · artifact: <log>` (with the review block, `@ <sha>` as for any slow check).
-   Red → brief an implementer with that step id, then rerun; red after a `PASS` also puts
-   `→ CONTINUE (changed)` on the round line. Then the review (see `## Review` if the
-   block is present). Update the `Next:` line in the sheet header at every handoff: who acts next and on what.
-   On resume, check `Next:` against the sheet: the chunk's last verdict `CONTINUE` or `PASS_AFTER_FIXES` and no
-   `R-NN` of it `open` → brief the reviewer, or close the round yourself where the review block lets you;
-   `STOP_OWNER` → `(approach)` if the review block allows it, else wait for the owner.
+   `Next: … split <step>` did part of it: before any review, narrow the step's text to what was done, make
+   what is left a new step of a later chunk and move the `U-NN` of that part to it; a failure that was not
+   the step's becomes a step or an `Owner TODO` line, and the chunk waits for it while it keeps a gate red.
+   Then the gates marked `once per chunk` (below), then the review (see `## Review` if the block is present).
+   Update the `Next:` line in the sheet header at every handoff: who acts next and on what. On resume, check
+   `Next:` against the sheet: a `gate:` recorded as failed → an implementer first; the chunk's last verdict
+   `CONTINUE` or `PASS_AFTER_FIXES` and no `R-NN` of it `open` → brief the reviewer, or close the round
+   yourself where the review block lets you; `STOP_OWNER` → `(approach)` if the review block allows it, else
+   wait for the owner.
 6. **Fix loop**, after `PASS_AFTER_FIXES` or `CONTINUE`. Findings go to a fresh implementer every round, never
    back into the context that wrote the code: it has grown, and the sheet carries what the fix needs (brief =
    IMPLEMENTER.md path + sheet path + `R-NN` ids, or the id of an answered `Q-NN` that changes code). You read
@@ -65,12 +64,21 @@ Without subagents (a plain CLI), an implementer or reviewer is a separate headle
    recorded check alone when it did not), add the commit sha to the step line of a code step (`sha: later`
    when deferred, filled in from `git -C repo log` before archive), dispatch each `X-NN` of the chunk and each
    `gaps` line that names unverified behaviour (new step, `Owner TODO`, or `dropped: <why>`), update `Next:`,
-   then `git add repo` and commit this envelope's git (any message; the gitlink records the code sha). Tell
+   then stage the sheet and the item's files, `git add repo`, and commit this envelope's git (any message; the
+   gitlink records the code sha). Tell
    the owner in chat what he would otherwise have to
    open the sheet for: what changed, the check results as run, the artifact paths, decisions the orchestrator took
    (the `(orchestrator, product)` ones listed apart), open `Q-NN` and `X-NN`.
 
-**Closing the item.** When the owner says it is closed, first read the item's `R-NN` lines once. A class of
+**Gates marked `once per chunk`** (`## Project facts`) are yours alone: never an implementer's, and never a
+step's own `check:`. Run each once the chunk's steps are implemented, before the first round, and again before
+the tick if the code changed since that run. Each has its own entry on the chunk's last step, replaced at
+every run: `gate: <command> → <result> · artifact: <log>` (with the review block, `@ <sha>` as for any slow
+check). Red → brief an implementer with the chunk's step ids, then rerun; red after a `PASS` also puts
+`→ CONTINUE (changed)` on the round line.
+
+**Closing the item.** When the owner says it is closed, first read the item's `R-NN` lines once (the sheet
+and `review-closed.md`). A class of
 mistake seen twice in the item, or already listed under `Known traps` (`## Project facts`, or your own section
 of this file), becomes a `lint candidate` step of this item, as below, done and closed before the rest; one
 seen for the first time gets a line there. Then fill every `sha: later`, drop the item's snapshot pins (with

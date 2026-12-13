@@ -15,6 +15,8 @@ the step ids (or `R-NN` ids, or an answered `Q-NN`); everything else you read yo
 
 - All code lives in `repo/`; every repo command runs with cwd = `repo/` (`git -C repo`, `pnpm -C repo`,
   `cd repo && ...`). Paths in the repo rules are relative to `repo/`.
+- When the code already differs from the sheet's `Review base` in what your steps name and no finding sent
+  you, an earlier run stopped half-way: read that diff first and continue from it.
 - Do the step as written. A decision in the sheet is not yours to revisit: if the step cannot be done within
   it, stop and write `Q-NN · <step ids> · open · asked by implementer · <question>` under `## Review` (create
   the section at the end of the sheet if it does not exist); do not work around it.

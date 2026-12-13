@@ -5,7 +5,7 @@
 // blocks in ./templates/blocks/<name>/ add files the same way plus one section to AGENTS.md,
 // kept between <!-- husk:block NAME --> markers.
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -150,7 +150,9 @@ function copyTemplates(src, envelope, vars, { force, skip = [], block = false })
     const target = join(envelope, rel);
     const text = render(readFileSync(join(src, rel), "utf8"), vars);
     const seed = SEEDS.includes(rel);
-    const same = existsSync(target) && readFileSync(target, "utf8").replace(/\r\n/g, "\n") === text;
+    // Line endings are not a difference: a checkout may turn either side into CRLF.
+    const lf = (s) => s.replace(/\r\n/g, "\n");
+    const same = existsSync(target) && lf(readFileSync(target, "utf8")) === lf(text);
     if (existsSync(target) && (!force || seed || same)) {
       const differs = (!seed || block) && !same;
       skipped.push(differs ? `${rel} (differs; ${seed ? "yours, never replaced" : "--force replaces it"})` : rel);
@@ -310,7 +312,7 @@ function initEnvelope(envelope, args) {
     try {
       commit(envelope, `husk: init envelope (${args.profile})`);
     } catch (error) {
-      console.log(`note: the initial commit was refused (${error.message.split("\n")[0]}); everything is staged, commit it yourself`);
+      console.log(`note: the initial commit was refused (${error.message.split("\n")[0]}); the envelope is built: look at git status there and commit it yourself`);
     }
   }
 
@@ -375,19 +377,23 @@ function cmdNew(args) {
   templateDir(args.profile ?? "base");
   // What this call creates and so may remove again: the topmost folder that did not exist, or the contents
   // of an empty folder that did; for a worktree also its registration and a branch made here.
-  let created = null;
-  if (!existsSync(envelope)) for (created = envelope; !existsSync(dirname(created)); created = dirname(created));
+  // The folders above the envelope that this call makes, innermost first; a missing drive ends the walk.
+  const madeParents = [];
+  const envelopeExisted = existsSync(envelope);
+  for (let dir = dirname(envelope); !existsSync(dir) && dirname(dir) !== dir; dir = dirname(dir)) madeParents.push(dir);
   mkdirSync(envelope, { recursive: true });
   const repo = join(envelope, REPO_DIR);
   const branch = args.branch ?? basename(envelope).replace(/[^A-Za-z0-9._\/-]+/g, "-");
   let madeBranch = false;
+  let madeWorktree = false;
   try {
     if (args.clone) {
       git(envelope, "clone", "-q", args.clone, REPO_DIR);
     } else {
       const exists = git(source, "branch", "--list", branch) !== "";
-      madeBranch = !exists;
       git(source, ...(exists ? ["worktree", "add", repo, branch] : ["worktree", "add", "-b", branch, repo]));
+      madeWorktree = true;
+      madeBranch = !exists;
     }
     try {
       gitQuiet(repo, "rev-parse", "--verify", "HEAD");
@@ -396,16 +402,23 @@ function cmdNew(args) {
     }
     initEnvelope(envelope, args);
   } catch (error) {
-    // Only this call's worktree is unregistered; `worktree prune` would also drop others that are merely away.
-    if (source) {
+    // Only a worktree and a branch this call really made are undone: a refused `worktree add` may mean the
+    // path or the branch is someone else's.
+    if (madeWorktree) {
       try {
         gitQuiet(source, "worktree", "remove", "--force", repo);
       } catch {}
     }
-    // The folder was absent or empty before this call, so everything in it now is this call's.
-    if (created) rmSync(created, { recursive: true, force: true });
-    else for (const entry of readdirSync(envelope)) rmSync(join(envelope, entry), { recursive: true, force: true });
-    if (source && madeBranch) {
+    // The envelope folder was absent or empty before this call, so what is in it now is this call's. The
+    // parents it made go only while empty: another project may have appeared beside it meanwhile.
+    for (const entry of readdirSync(envelope)) rmSync(join(envelope, entry), { recursive: true, force: true });
+    if (!envelopeExisted) {
+      try {
+        rmdirSync(envelope);
+        for (const dir of madeParents) rmdirSync(dir);
+      } catch {}
+    }
+    if (madeBranch) {
       try {
         gitQuiet(source, "branch", "-D", branch);
       } catch {}
@@ -440,7 +453,8 @@ function cmdAdd(args) {
   const vars = { ...templateVars(envelope, marker.profile ?? "base"), BLOCK: name };
   if (dryRun) console.log("dry run: nothing is written; the lines below say what add would do");
   report(name, addBlock(envelope, name, vars, args));
-  if (dryRun) return;
+  const listed = (marker.blocks ?? []).includes(name);
+  if (dryRun) return console.log(listed ? `kept    husk.json (lists ${name})` : `wrote   husk.json (adds ${name} to its blocks)`);
   marker.blocks = [...new Set([...(marker.blocks ?? []), name])];
   writeMarker(envelope, marker);
 }
