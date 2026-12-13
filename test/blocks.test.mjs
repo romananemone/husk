@@ -1,0 +1,246 @@
+// Tests of the scripts that blocks install into an envelope: the guard hook, the sheet lint, the snapshot.
+// Each script finds its envelope from its own path, so it is copied into a throwaway envelope first.
+import assert from "node:assert/strict";
+import { execFileSync, spawnSync } from "node:child_process";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { after, test } from "node:test";
+import { fileURLToPath } from "node:url";
+
+const BLOCKS = join(dirname(fileURLToPath(import.meta.url)), "..", "templates", "blocks");
+const ROOT = mkdtempSync(join(tmpdir(), "husk-blocks-"));
+const ENV = { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@localhost", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@localhost" };
+after(() => rmSync(ROOT, { recursive: true, force: true }));
+
+let counter = 0;
+function envelope(block) {
+  const dir = join(ROOT, `env${++counter}`);
+  mkdirSync(dir);
+  cpSync(join(BLOCKS, block, block), join(dir, block), { recursive: true });
+  return dir;
+}
+const node = (script, args = [], input) => {
+  const r = spawnSync(process.execPath, [script, ...args], { env: ENV, encoding: "utf8", input });
+  return { code: r.status, out: r.stdout, err: r.stderr };
+};
+
+// ---- guard ------------------------------------------------------------------------------------
+
+function guard(dir, command) {
+  const r = node(join(dir, "guard", "guard.mjs"), [], JSON.stringify({ tool_name: "Bash", tool_input: { command } }));
+  assert.equal(r.code, 0, r.err);
+  return r.out.trim() ? JSON.parse(r.out).hookSpecificOutput.permissionDecision : "pass";
+}
+
+test("guard denies what hits more than the agent's own work", () => {
+  const dir = envelope("guard");
+  for (const c of [
+    "taskkill /F /IM node.exe",
+    "pkill -f vite",
+    "killall node",
+    "Stop-Process -Name node -Force",
+    "Get-Process node | Stop-Process",
+    "kill $(pgrep node)",
+    "docker rm -f $(docker ps -aq)",
+    "docker system prune -af",
+  ]) assert.equal(guard(dir, c), "deny", c);
+});
+
+test("guard asks before what git cannot bring back", () => {
+  const dir = envelope("guard");
+  for (const c of [
+    "git stash",
+    "git -C repo reset --hard HEAD~1",
+    "git checkout -- src/a.ts",
+    "git restore src/a.ts",
+    "git clean -fd",
+    "rm -rf /c/other/project",
+    "rm -rf ../sibling",
+    "Remove-Item -Recurse -Force C:\\other",
+  ]) assert.equal(guard(dir, c), "ask", c);
+});
+
+test("guard lets ordinary commands through", () => {
+  const dir = envelope("guard");
+  for (const c of [
+    "git status",
+    "git stash list",
+    "git checkout main",
+    "git restore --staged src/a.ts",
+    "kill 12345",
+    "taskkill /PID 4242 /F",
+    "rm -rf node_modules",
+    `rm -rf ${dir.replaceAll("\\", "/")}/repo/.next`,
+    `Remove-Item -Recurse -Force ${dir}\\repo\\dist`,
+    "docker rm my-container",
+  ]) assert.equal(guard(dir, c), "pass", c);
+});
+
+test("guard asks when its patterns cannot be read, and is silent without a command", () => {
+  const dir = envelope("guard");
+  assert.equal(node(join(dir, "guard", "guard.mjs"), [], JSON.stringify({ tool_input: { file_path: "x" } })).out, "");
+  writeFileSync(join(dir, "guard", "patterns.json"), "{broken");
+  assert.equal(guard(dir, "git status"), "ask");
+});
+
+test("every guard pattern compiles and carries a reason", () => {
+  const patterns = JSON.parse(readFileSync(join(BLOCKS, "guard", "guard", "patterns.json"), "utf8"));
+  for (const kind of ["deny", "ask"]) {
+    assert.ok(patterns[kind].length > 0);
+    for (const rule of patterns[kind]) {
+      assert.doesNotThrow(() => new RegExp(rule.pattern, "i"));
+      assert.ok(rule.why);
+    }
+  }
+});
+
+// ---- lint -------------------------------------------------------------------------------------
+
+const SHEET = `# 001 — x
+
+Status: active
+Opened: 2026-01-01
+Next: orchestrator: go
+
+## Goal
+
+g
+
+## Steps
+
+- [x] S1 — a · check: npm test → 3 passed · sha: abc1234
+- [ ] S2 — b · check: pending
+
+## Review
+
+- round 1 · S2 · full · 2026-01-02 · PASS_AFTER_FIXES · high 0 / med 0 / low 1 · at: abc1234
+  - R-01 low · fixed · repo/a.ts:1 · wrong · scenario: x → y · fix: a.ts:1 z
+`;
+
+function lint(text, files = {}) {
+  const dir = envelope("lint");
+  const item = join(dir, "work", "001-x");
+  mkdirSync(item, { recursive: true });
+  writeFileSync(join(item, "SHEET.md"), text);
+  for (const [name, content] of Object.entries(files)) writeFileSync(join(item, name), content);
+  const r = node(join(dir, "lint", "sheet.mjs"));
+  return { ...r, rules: [...r.out.matchAll(/^\S+:\d+ ([\w-]+):/gm)].map((m) => m[1]) };
+}
+
+test("lint passes a sheet in the template's form", () => {
+  const r = lint(SHEET);
+  assert.equal(r.code, 0, r.out);
+  assert.match(r.out, /SHEET\.md: ok/);
+});
+
+test("lint finds no sheets in an empty envelope", () => {
+  const dir = envelope("lint");
+  const r = node(join(dir, "lint", "sheet.mjs"));
+  assert.equal(r.code, 0);
+  assert.match(r.out, /no sheets found/);
+});
+
+test("lint reports each broken rule by its name", () => {
+  const cases = {
+    header: SHEET.replace("Status: active\n", ""),
+    "step-line": SHEET.replace("S2 — b", `S2 — ${"b".repeat(700)}`),
+    line: SHEET.replace("\ng\n", `\n${"g".repeat(1600)}\n`),
+    size: SHEET + `\n## Findings\n\n${"- a finding line of ordinary length that repeats\n".repeat(800)}`,
+    placeholder: SHEET.replace("check: npm test → 3 passed", "check: <command → result once done>"),
+    id: SHEET + "  - R-01 low · open · repo/b.ts:2 · again · scenario: x → y\n",
+    running: SHEET + "- round 2 · S2 · full · 2026-01-03 · running\n",
+    "closed-rounds": SHEET.replace("- [ ] S2", "- [x] S2"),
+    "sha-later": SHEET.replace("Status: active", "Status: done").replace("sha: abc1234", "sha: later"),
+  };
+  for (const [rule, text] of Object.entries(cases)) {
+    const r = lint(text);
+    assert.equal(r.code, 1, `${rule}: ${r.out}`);
+    assert.ok(r.rules.includes(rule), `${rule} expected, got ${r.rules.join(", ") || "none"}`);
+  }
+});
+
+test("lint checks that a named artifact exists and is not empty", () => {
+  const text = SHEET.replace("check: pending", "check: seen · artifact: shot.png, logs/run.log @ abc1234 (run 1: old.log)");
+  assert.deepEqual(lint(text).rules, ["artifact", "artifact"]);
+  const dir = envelope("lint");
+  const item = join(dir, "work", "001-x");
+  mkdirSync(join(item, "logs"), { recursive: true });
+  writeFileSync(join(item, "SHEET.md"), text);
+  writeFileSync(join(item, "shot.png"), "x");
+  writeFileSync(join(item, "logs", "run.log"), "");
+  const empty = node(join(dir, "lint", "sheet.mjs"));
+  assert.match(empty.out, /logs\/run\.log is named as an artifact and is empty/);
+  writeFileSync(join(item, "logs", "run.log"), "x");
+  assert.equal(node(join(dir, "lint", "sheet.mjs")).code, 0);
+  assert.equal(lint(SHEET.replace("check: pending", "artifact: pending (owner)")).code, 0);
+});
+
+test("lint treats an unknown section as a note, and a missing sheet as an error of its own", () => {
+  const r = lint(SHEET + "\n## Run locally\n\nx\n");
+  assert.equal(r.code, 0, r.out);
+  assert.match(r.out, /1 note\(s\)/);
+  const dir = envelope("lint");
+  assert.equal(node(join(dir, "lint", "sheet.mjs"), [join(dir, "nope.md")]).code, 2);
+});
+
+// ---- snapshot ---------------------------------------------------------------------------------
+
+function snapshotEnvelope() {
+  const dir = envelope("review");
+  const repo = join(dir, "repo");
+  mkdirSync(repo);
+  const git = (...args) => execFileSync("git", ["-C", repo, ...args], { env: ENV, encoding: "utf8" }).trim();
+  git("init", "-q");
+  writeFileSync(join(repo, "tracked.txt"), "one\n");
+  git("add", "-A");
+  git("commit", "-q", "-m", "first");
+  const snap = (...args) => {
+    const r = node(join(dir, "review", "snapshot.mjs"), args);
+    assert.equal(r.code, 0, r.err);
+    return r.out.trim();
+  };
+  return { repo, git, snap };
+}
+
+test("snapshot holds the tree as it is, untracked files included, and touches nothing", () => {
+  const { repo, git, snap } = snapshotEnvelope();
+  writeFileSync(join(repo, "tracked.txt"), "two\n");
+  writeFileSync(join(repo, "new.txt"), "new\n");
+  const before = git("status", "--porcelain");
+  const sha = snap();
+  assert.match(sha, /^[0-9a-f]{40}$/);
+  assert.equal(git("show", `${sha}:tracked.txt`), "two");
+  assert.equal(git("show", `${sha}:new.txt`), "new");
+  assert.equal(git("status", "--porcelain"), before);
+  assert.equal(readFileSync(join(repo, "tracked.txt"), "utf8"), "two\n");
+  assert.equal(git("for-each-ref", "refs/husk"), "", "no pin without an item id");
+});
+
+test("a pin is never moved: a taken label gets .2, the same tree gets nothing new", () => {
+  const { repo, git, snap } = snapshotEnvelope();
+  const refs = () => git("for-each-ref", "--format=%(refname) %(objectname)", "refs/husk").split("\n").filter(Boolean);
+  const first = snap("001-x", "S1");
+  assert.equal(refs().length, 1);
+  assert.match(refs()[0], new RegExp(`/001-x/S1 ${first}$`));
+  assert.equal(snap("001-x", "S1"), first);
+  assert.equal(refs().length, 1);
+
+  writeFileSync(join(repo, "tracked.txt"), "changed\n");
+  const second = snap("001-x", "S1");
+  assert.notEqual(second, first);
+  assert.equal(refs().length, 2);
+  assert.ok(refs().some((r) => r.endsWith(`/001-x/S1 ${first}`)), "the first pin stays where it was");
+  assert.ok(refs().some((r) => r.endsWith(`/001-x/S1.2 ${second}`)));
+});
+
+test("--drop removes the pins of one item only", () => {
+  const { git, snap } = snapshotEnvelope();
+  snap("001-x", "S1");
+  snap("001-x", "S1-r1");
+  snap("002-y", "S1");
+  assert.match(snap("--drop", "001-x"), /dropped 2 pin\(s\) of 001-x/);
+  const left = git("for-each-ref", "--format=%(refname)", "refs/husk").split("\n").filter(Boolean);
+  assert.equal(left.length, 1);
+  assert.match(left[0], /\/002-y\/S1$/);
+});
