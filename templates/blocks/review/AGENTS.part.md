@@ -89,9 +89,9 @@ last verdict on the line is the one that counts**:
 **Fix loop**, after `PASS_AFTER_FIXES` or `CONTINUE`. The implementer fixes every `R-NN`, reruns the step's
 check and **replaces the result in the step line**, sets `open → fixed` with
 `fix: <file:lines> <what changed>`. A fix that changes what an artifact shows or a slow check exercises makes
-it stale: it is retaken before the next round. A fix of a finding whose scenario can be run comes with a test
-that fails without the fix, recorded as `test: <file>` after `fix:`; without it a reviewer leaves the finding
-open.
+it stale: it is retaken before the next round (a `gate:` entry excepted: that one is retaken before the tick).
+A fix of a finding whose scenario can be run comes with a test that fails without the fix, recorded as
+`test: <file>` after `fix:`; without it a reviewer leaves the finding open.
 
 ### In the sheet (`## Review`)
 

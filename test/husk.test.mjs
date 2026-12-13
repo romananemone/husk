@@ -1,7 +1,7 @@
 // Smoke tests of the CLI: each runs husk.mjs as a process against folders in the system temp directory.
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, test } from "node:test";
@@ -182,6 +182,25 @@ test("new that fails after the worktree exists leaves the source repository as i
   assert.match(r2.err, /left nothing behind/);
   assert.ok(!existsSync(join(ROOT, "deep3")), "the parent folder made by this call is removed too");
   assert.equal(git(source, "branch", "--list"), branches);
+  assert.equal(git(source, "worktree", "list").split("\n").length, 1);
+});
+
+test("new that fails while building the envelope empties a folder that was empty before", () => {
+  const source = join(ROOT, "source-empty-dir");
+  mkdirSync(source);
+  writeFileSync(join(source, "a.txt"), "a\n");
+  git(source, "init", "-q");
+  git(source, "add", "-A");
+  git(source, "commit", "-q", "-m", "first");
+  const dir = join(ROOT, "was-empty");
+  mkdirSync(dir);
+  // `git init` of the envelope is refused: the default branch name is not a valid one.
+  const env = { ...ENV, GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: "init.defaultBranch", GIT_CONFIG_VALUE_0: "bad..name" };
+  const r = spawnSync(process.execPath, [HUSK, "new", dir, "--worktree", source, "--branch", "feat-empty"], { cwd: ROOT, env, encoding: "utf8" });
+  assert.equal(r.status, 1, r.stdout);
+  assert.match(r.stderr, /left nothing behind/);
+  assert.deepEqual(readdirSync(dir), []);
+  assert.equal(git(source, "branch", "--list", "feat-empty"), "");
   assert.equal(git(source, "worktree", "list").split("\n").length, 1);
 });
 

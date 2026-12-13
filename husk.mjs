@@ -373,9 +373,9 @@ function cmdNew(args) {
   const source = args.worktree && resolve(args.worktree);
   if (source && !isGitRepo(source)) fail(`${source} is not a git repository`);
   templateDir(args.profile ?? "base");
-  // What this call creates and so may remove again: the topmost folder that did not exist, or only repo/
-  // inside an empty folder that did; for a worktree also its registration and a branch made here.
-  let created = join(envelope, REPO_DIR);
+  // What this call creates and so may remove again: the topmost folder that did not exist, or the contents
+  // of an empty folder that did; for a worktree also its registration and a branch made here.
+  let created = null;
   if (!existsSync(envelope)) for (created = envelope; !existsSync(dirname(created)); created = dirname(created));
   mkdirSync(envelope, { recursive: true });
   const repo = join(envelope, REPO_DIR);
@@ -402,7 +402,9 @@ function cmdNew(args) {
         gitQuiet(source, "worktree", "remove", "--force", repo);
       } catch {}
     }
-    rmSync(created, { recursive: true, force: true });
+    // The folder was absent or empty before this call, so everything in it now is this call's.
+    if (created) rmSync(created, { recursive: true, force: true });
+    else for (const entry of readdirSync(envelope)) rmSync(join(envelope, entry), { recursive: true, force: true });
     if (source && madeBranch) {
       try {
         gitQuiet(source, "branch", "-D", branch);
