@@ -40,19 +40,8 @@ written exactly as the header writes them (`S1-S2`, ASCII hyphen, not `S1, S2`).
 opinion, no summary from the implementer. Before briefing, the orchestrator writes the `Next:` line.
 While the reviewer runs, nobody edits the code: it reads the tree, not only the diff.
 
-### Severity
-
-Severity = class of consequence. Frequency of the input never lowers a high; it only moves med ↔ low.
-In doubt between two tiers, take the higher. Every finding carries a `scenario`: a concrete input → a wrong
-outcome. A finding without a scenario is low, unless its consequence is high-class: then it is a `Q` to the
-owner, and the reviewer writes what blocked the scenario (no DB, no runtime).
-
-| Tier | What |
-|---|---|
-| **high** | data lost or corrupted · a wrong result reaches the user · crash or unhandled path · auth, injection, secret exposure · a recorded decision (sheet, `docs/`) is broken · the step's acceptance check is not met |
-| **med** | wrong behaviour on a rare but real input with moderate consequence · a missing error path that degrades without crashing · a test that does not assert what it claims, or the step's named check has neither a test nor an artifact · a `repo/` rule broken without a recorded reason · a performance regression a user would notice · a justification comment in the diff (`temporary`, `workaround`, `for now`, `TODO`): the justification belongs in the sheet as a `Q-NN`, the code gets the real fix |
-| **low** | naming, duplication, style, micro-performance, comments and docs · "might", "could", "consider" |
-| not a finding | outside the diff and the step, or there before the diff and untouched → `X-NN` · needs an owner decision → `Q-NN` |
+Severity is the class of consequence (`high` / `med` / `low`), and every finding carries a scenario. The tiers
+and a filled example of `## Review` are in `review/REVIEWER.md`.
 
 ### Verdict of a full round
 
@@ -94,23 +83,6 @@ A fix of a finding whose scenario can be run comes with a test that fails withou
 `test: <file>` after `fix:`; without it a reviewer leaves the finding open.
 
 ### In the sheet (`## Review`)
-
-```
-- round 1 · S1-S2 · full · 2026-01-15 · PASS_AFTER_FIXES · high 0 / med 1 / low 1 · at: 3fa9c1e
-  - R-01 med · fixed · repo/src/x.ts:42 · <what is wrong> · scenario: <input → wrong outcome> · fix: x.ts:40-52 <what changed> · test: x.test.ts
-  - R-02 low · fixed · repo/src/y.ts:10 · <what is wrong> · scenario: <…> · fix: y.ts:10 <what changed>
-  - X-01 · <outside the step> → step S4 | Owner TODO | dropped: <why>
-  - gaps: <what the reviewer could not check>
-- round 2 · S1-S2 · closure · CONTINUE · at: 7c2e0b4
-  - R-01 closed
-  - R-02 still open: <why>            ← its status above goes back to `open`
-  - R-03 med · open · … · <a fix broke this> · scenario: <…>
-- round 3 · S1-S2 · full · 2026-01-16 · PASS · at: 91d04aa
-  - R-02 closed
-  - R-03 closed
-- Q-01 · S1 · answered · asked by reviewer, round 1 of S1-S2 · <question> · answer 2026-01-15: <owner's words>
-- STOP_OWNER: Q-02 open                  ← not a round; a reviewer stopped on an open Q
-```
 
 - The reviewer writes the round line first with `running` in place of the verdict, and the verdict last. A
   line still `running` = an unfinished round: the orchestrator deletes it with its lines, sets an `R-NN` it

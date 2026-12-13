@@ -160,7 +160,8 @@ function check(abs, path) {
   // check, gate: a ticked step has its check recorded, and no gate of it is recorded as failed
   for (const s of steps) {
     if (!s.ticked) continue;
-    if (!/\bcheck:\s*\S/.test(s.text)) add(s.line, "check", "ticked step has no `check:` result");
+    // `check: …` or `check (command in steps/S1.md): …`
+    if (!/\bcheck(?:\s*\([^)]*\))?:\s*\S/.test(s.text)) add(s.line, "check", "ticked step has no `check:` result");
     if (/\bgate:[^·]*→\s*FAILED\b/i.test(s.text)) add(s.line, "gate", "ticked step has a gate recorded as FAILED");
   }
 

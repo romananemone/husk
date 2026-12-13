@@ -37,4 +37,4 @@ Things only the owner can do (prod, secrets, accounts).
 
 ## Review
 
-Rounds and findings, in the format of `## Review` in `AGENTS.md`.
+Rounds and findings, in the format the review block gives (`review/REVIEWER.md`).

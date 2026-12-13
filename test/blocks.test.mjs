@@ -156,6 +156,8 @@ test("lint reports each broken rule by its name", () => {
     gate: SHEET.replace("sha: abc1234", "gate: pnpm e2e → FAILED · sha: abc1234"),
     scenario: SHEET + "\n## Scenarios\n\n- U-01 · owner opens x → sees y → S9\n",
   };
+  // A check may say where its command is written.
+  assert.equal(lint(SHEET.replace("check: npm test → 3 passed", "check (command in steps/S1.md): 3 passed")).code, 0);
   // Scenario ids are unique like the others, and a scenario sent to a real step is fine.
   assert.ok(lint(SHEET + "\n## Scenarios\n\n- U-01 · a → b → S2\n- U-01 · c → d → rejected: no\n").rules.includes("id"));
   assert.equal(lint(SHEET + "\n## Scenarios\n\n- U-01 · a → b → S1, S2\n- U-02 · c → d → rejected: no\ngap: e → D-01\n").code, 0);
