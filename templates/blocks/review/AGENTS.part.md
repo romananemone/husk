@@ -28,7 +28,8 @@ sheet's `<id>`). No sha printed = it failed, stop. A diff is always snapshot to 
   chunk's `Review base` is that `at:` instead of a fresh snapshot, so the difference is reviewed with it.
 
 **When:** a chunk (one step, or the steps named for a batch) is implemented, its gates are green (one that
-`## Project facts` marks `once per chunk` ran once before the first round and is not rerun for fixes), and
+`## Project facts` marks `once per chunk` ran before the first round and is recorded as the step's `gate:`;
+the orchestrator reruns it before the tick, not for every fix round), and
 every step's check is recorded reproducibly (command + result, or an artifact file); a check slower than
 about a minute and every artifact carry `@ <sha>`, the snapshot they ran on (`<step>-check`). A step whose
 artifact is `pending (<who>)` waits for that person before review. Only chunks that change files git tracks

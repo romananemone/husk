@@ -185,6 +185,23 @@ test("new that fails after the worktree exists leaves the source repository as i
   assert.equal(git(source, "worktree", "list").split("\n").length, 1);
 });
 
+test("an initial commit that git refuses leaves the envelope built and staged", () => {
+  const dir = join(ROOT, "unsigned");
+  mkdirSync(dir);
+  writeFileSync(join(dir, "code.txt"), "code\n");
+  git(dir, "init", "-q");
+  git(dir, "add", "-A");
+  git(dir, "commit", "-q", "-m", "first");
+  // Signing is demanded and the signing program does not exist: every commit from here on is refused.
+  const env = { ...ENV, GIT_CONFIG_COUNT: "2", GIT_CONFIG_KEY_0: "commit.gpgsign", GIT_CONFIG_VALUE_0: "true", GIT_CONFIG_KEY_1: "gpg.program", GIT_CONFIG_VALUE_1: "no-such-gpg-program" };
+  const r = spawnSync(process.execPath, [HUSK, "wrap", dir], { cwd: ROOT, env, encoding: "utf8" });
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /the initial commit was refused/);
+  assert.ok(existsSync(join(dir, "AGENTS.md")));
+  assert.equal(read(dir, "repo/code.txt"), "code\n");
+  assert.match(git(dir, "status", "--porcelain"), /^A  AGENTS\.md$/m);
+});
+
 test("new --clone of a repository without commits leaves nothing behind", () => {
   const empty = join(ROOT, "empty-remote");
   mkdirSync(empty);

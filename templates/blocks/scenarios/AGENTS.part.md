@@ -25,6 +25,7 @@ sacred either. When a chunk's rounds keep coming back to one scenario (a second 
 the same `U-NN`), reread it against the goal: if it describes a case the goal does not need, replace its
 `→ S<N>` with `→ deferred: <why>` and move it to the backlog or `Owner TODO`. This one product decision is
 yours by the owner's standing word, whatever `Who decides` says of its kind: write it to `## Decisions` as
-`(orchestrator, product)` and name it to the owner in the step's report; his objection restores it. A finding
-about nothing but that scenario becomes `skipped (U-NN deferred)`; a deferred scenario is no longer reviewed.
-This is for a scenario that turned out strange, never a way past a first finding.
+`(orchestrator, product)` and name it to the owner in the step's report; his objection sends it to a step
+still open or a new one. A finding about nothing but that scenario becomes `skipped (U-NN deferred)`; a
+deferred scenario is no longer reviewed. This is for a scenario that turned out strange, never a way past a
+first finding.

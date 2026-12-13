@@ -229,6 +229,8 @@ test("a pin is never moved: a taken label gets .2, the same tree gets nothing ne
   const first = snap("001-x", "S1");
   assert.equal(refs().length, 1);
   assert.match(refs()[0], new RegExp(`/001-x/S1 ${first}$`));
+  // A later second must not change the sha of an unchanged tree.
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1100);
   assert.equal(snap("001-x", "S1"), first);
   assert.equal(refs().length, 1);
 

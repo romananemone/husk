@@ -26,8 +26,9 @@ the step ids (or `R-NN` ids, or an answered `Q-NN`); everything else you read yo
 - Run the gates the repo defines (lint, typecheck, tests) and the check named in the step. While you work, run
   only the tests of what you touch; the full gates and the step's check run once, at the end of your run, on
   the final tree. A second full run is for a failure you then fixed, not for reassurance. A gate that
-  `## Project facts` marks `once per chunk` is the orchestrator's: you never run it. When a step line records
-  it as failed, the log it names is your input and the orchestrator reruns it after you.
+  `## Project facts` marks `once per chunk` is the orchestrator's: you never run it. When a step line's `gate:`
+  entry says it failed, the log it names is your input; leave the entry alone, the orchestrator reruns the
+  gate after you and replaces it.
   Record the result in the step line so the reviewer can reproduce it: `check: <command> → <result>`. The
   diff says what you changed; do not retell it in the sheet. Anything not reproducible
   in a minute (screenshot, manual run) gets an artifact file in the item's folder, linked as
@@ -51,5 +52,6 @@ the step ids (or `R-NN` ids, or an answered `Q-NN`); everything else you read yo
 - No justification comments in code (`temporary`, `workaround`, `for now`, `TODO`): fix the cause, or raise
   a `Q-NN`.
 - Last act before handing back: set the sheet's `Next:` line to `orchestrator: verify <step ids>` (or
-  `read fixes of R-NN …`, `relay Q-NN`, `supply artifact for <step>`). Your hand-back is a pointer to what you
+  `read fixes of R-NN …`, `relay Q-NN`, `supply artifact for <step>`, `split <step>: <what is left>`). Your
+  hand-back is a pointer to what you
   wrote in the sheet plus the real command output, not "tests pass".

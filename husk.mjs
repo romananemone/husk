@@ -304,7 +304,15 @@ function initEnvelope(envelope, args) {
   git(envelope, "config", "-f", ".gitmodules", `submodule.${REPO_DIR}.ignore`, "all");
   git(envelope, "-c", "advice.addEmbeddedRepo=false", "add", "-A");
 
-  if (args.commit) commit(envelope, `husk: init envelope (${args.profile})`);
+  // The envelope is complete and staged by now. A commit that git refuses (a signing key, a hook) is the
+  // owner's to make, not a reason to fail or to undo the work.
+  if (args.commit) {
+    try {
+      commit(envelope, `husk: init envelope (${args.profile})`);
+    } catch (error) {
+      console.log(`note: the initial commit was refused (${error.message.split("\n")[0]}); everything is staged, commit it yourself`);
+    }
+  }
 
   console.log(`envelope ready: ${envelope}`);
   console.log(`  code:      ${REPO_DIR}/  (${url})`);
@@ -373,7 +381,6 @@ function cmdNew(args) {
   const repo = join(envelope, REPO_DIR);
   const branch = args.branch ?? basename(envelope).replace(/[^A-Za-z0-9._\/-]+/g, "-");
   let madeBranch = false;
-  let checkedOut = false;
   try {
     if (args.clone) {
       git(envelope, "clone", "-q", args.clone, REPO_DIR);
@@ -382,20 +389,27 @@ function cmdNew(args) {
       madeBranch = !exists;
       git(source, ...(exists ? ["worktree", "add", repo, branch] : ["worktree", "add", "-b", branch, repo]));
     }
-    checkedOut = true;
-    gitQuiet(repo, "rev-parse", "--verify", "HEAD");
+    try {
+      gitQuiet(repo, "rev-parse", "--verify", "HEAD");
+    } catch {
+      throw new Error("the repository has no commits yet");
+    }
+    initEnvelope(envelope, args);
   } catch (error) {
-    rmSync(created, { recursive: true, force: true });
+    // Only this call's worktree is unregistered; `worktree prune` would also drop others that are merely away.
     if (source) {
       try {
-        gitQuiet(source, "worktree", "prune");
-        if (madeBranch) gitQuiet(source, "branch", "-D", branch);
+        gitQuiet(source, "worktree", "remove", "--force", repo);
       } catch {}
     }
-    const why = checkedOut ? "the repository has no commits yet" : error.message.split("\n")[0];
-    fail(`new failed and left nothing behind: ${why}`);
+    rmSync(created, { recursive: true, force: true });
+    if (source && madeBranch) {
+      try {
+        gitQuiet(source, "branch", "-D", branch);
+      } catch {}
+    }
+    fail(`new failed and left nothing behind: ${error.message.split("\n")[0]}`);
   }
-  initEnvelope(envelope, args);
 }
 
 function envelopeArg(arg) {

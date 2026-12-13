@@ -48,7 +48,10 @@ if (first === "--drop") {
     git(["-c", "core.safecrlf=false", "add", "-A"], env);
     const tree = git(["write-tree"], env);
     const identity = ["-c", "user.name=husk", "-c", "user.email=husk@localhost"];
-    const sha = git([...identity, "commit-tree", tree, "-p", "HEAD", "-m", "snapshot"]);
+    // The dates are HEAD's, not now: the same tree on the same HEAD is then the same sha whenever it is taken,
+    // so a label repeated on an unchanged tree keeps its pin.
+    const date = git(["log", "-1", "--format=%cI", "HEAD"]);
+    const sha = git([...identity, "commit-tree", tree, "-p", "HEAD", "-m", "snapshot"], { ...env, GIT_AUTHOR_DATE: date, GIT_COMMITTER_DATE: date });
     if (first) pin(sha);
     console.log(sha);
   } finally {

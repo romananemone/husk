@@ -42,9 +42,11 @@ Without subagents (a plain CLI), an implementer or reviewer is a separate headle
    what is left a new step; a failure that was not the step's becomes a step or an `Owner TODO` line, and the
    chunk waits for it while it keeps a gate red. A gate that `## Project facts` marks `once per chunk` is
    yours alone: run it once the chunk's steps are implemented, before the first round, with its output in a
-   log beside the sheet, and again before the tick when a fix touched what it covers. Red → record it in the
-   step line (`check: <gate> → FAILED · artifact: <log>`) and brief an implementer with that step id; red
-   after a `PASS` also puts `→ CONTINUE (changed)` on the round line. Then the review (see `## Review` if the
+   log beside the sheet, and again before the tick when a fix touched what it covers. Its result is one entry
+   of the chunk's last step, beside the step's own `check:`, replaced at every run:
+   `gate: <command> → <result> · artifact: <log>` (with the review block, `@ <sha>` as for any slow check).
+   Red → brief an implementer with that step id, then rerun; red after a `PASS` also puts
+   `→ CONTINUE (changed)` on the round line. Then the review (see `## Review` if the
    block is present). Update the `Next:` line in the sheet header at every handoff: who acts next and on what.
    On resume, check `Next:` against the sheet: the chunk's last verdict `CONTINUE` or `PASS_AFTER_FIXES` and no
    `R-NN` of it `open` → brief the reviewer, or close the round yourself where the review block lets you;
