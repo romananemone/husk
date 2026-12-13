@@ -140,6 +140,10 @@ Reads the profile from `husk.json`. Without `--force`, files you edited are kept
 Add `--dry-run` to see the same report with nothing written: run it before a `--force` on an envelope you
 have edited by hand.
 
+The last line of the report is the version: `templates 0.2.0`, or the version `husk.json` records against
+this husk's (`husk version`). Only `--force` records a new one, since only it brings every husk-owned file
+to it. What changed between two versions, and what an envelope has to do by hand, is in `CHANGELOG.md`.
+
 ### `husk add <block> [dir]` / `husk remove <block> [dir]` / `husk blocks` — optional rule sets
 
 ```
@@ -244,6 +248,10 @@ A second profile = a second folder under `templates/`, chosen with `--profile <n
 `npm run check` reports prose lines over 115 characters in the templates. `npm test` runs the CLI against
 throwaway folders in the system temp directory (wrap, new, apply, add, remove); run it after a change to
 `husk.mjs`.
+
+A change to `templates/` or to what `husk.mjs` does raises `version` in `package.json` and gets a line in
+`CHANGELOG.md` (patch or minor: the rule is at its top); `npm run check` fails when the two disagree. Tag
+the commit `v<version>`.
 
 A new block = a folder `templates/blocks/<name>/` with `AGENTS.part.md` (the section, starting with a
 `## ` heading) and any files in envelope layout. Nothing else to register.

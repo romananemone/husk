@@ -373,3 +373,26 @@ test("a section marker without its end is reported, not guessed", () => {
   assert.equal(r.code, 1);
   assert.match(r.err, /husk:block review --> without/);
 });
+
+test("the envelope records the version of its templates, and only apply --force moves it", () => {
+  const version = JSON.parse(readFileSync(join(dirname(HUSK), "package.json"), "utf8")).version;
+  assert.equal(husk("version").out.trim(), `husk ${version}`);
+  assert.equal(husk("--version").out.trim(), `husk ${version}`);
+  const dir = envelope();
+  assert.equal(JSON.parse(read(dir, "husk.json")).templates, version);
+  assert.match(husk("apply", dir).out, new RegExp(`^templates ${version.replaceAll(".", "\\.")}$`, "m"));
+
+  // An envelope made by an older husk: another version, or none at all.
+  for (const old of ["0.0.1", undefined]) {
+    const marker = { ...JSON.parse(read(dir, "husk.json")), templates: old };
+    const before = `${JSON.stringify(marker)}\n`;
+    writeFileSync(join(dir, "husk.json"), before);
+    const said = old ?? "not recorded";
+    assert.match(husk("apply", dir).out, new RegExp(`^templates ${said}, husk is `, "m"));
+    assert.equal(read(dir, "husk.json"), before, "a plain apply records nothing");
+    assert.match(husk("apply", dir, "--force", "--dry-run").out, new RegExp(`^templates ${said} → \\S+$`, "m"));
+    assert.equal(read(dir, "husk.json"), before, "a dry run records nothing");
+    assert.match(husk("apply", dir, "--force").out, new RegExp(`^templates ${said} → `, "m"));
+    assert.equal(JSON.parse(read(dir, "husk.json")).templates, version);
+  }
+});

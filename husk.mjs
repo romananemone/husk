@@ -12,6 +12,8 @@ import { fileURLToPath } from "node:url";
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO_DIR = "repo";
 const MARKER = "husk.json";
+// The version of the templates (package.json); `apply --force` records it in the envelope's husk.json.
+const VERSION = JSON.parse(readFileSync(join(HERE, "package.json"), "utf8")).version;
 
 const USAGE = `usage:
   husk wrap  <repo-path>                       swap in place: <repo-path> becomes the envelope, code moves to <repo-path>/repo
@@ -21,6 +23,7 @@ const USAGE = `usage:
   husk add    <block> [dir]                    add a block: its files + its section in AGENTS.md
   husk remove <block> [dir]                    remove a block's section and its unchanged files
   husk blocks                                  list available blocks
+  husk version                                 this husk's version (also --version)
 options: --profile <name>   templates/<name>, default base
          --init-git         wrap: a folder without .git gets "git init" + an initial commit first
          --no-commit        do not create the initial envelope commit
@@ -79,6 +82,7 @@ function parseArgs(argv) {
     else if (a === "--dry-run") args.dryRun = true;
     else if (a === "--init-git") args.initGit = true;
     else if (a === "--force") args.force = true;
+    else if (a === "--version") args._.unshift("version");
     else if (a.startsWith("--")) fail(`unknown option ${a}`);
     else args._.push(a);
   }
@@ -297,7 +301,7 @@ function initEnvelope(envelope, args) {
   args.profile ??= "base";
 
   const { written } = applyTemplates(envelope, args);
-  writeMarker(envelope, { husk: 1, profile: args.profile, repo: REPO_DIR, blocks: [], created: new Date().toISOString().slice(0, 10) });
+  writeMarker(envelope, { husk: 1, profile: args.profile, repo: REPO_DIR, blocks: [], templates: VERSION, created: new Date().toISOString().slice(0, 10) });
 
   if (!isGitRepo(envelope)) git(envelope, "init", "-q");
 
@@ -473,6 +477,16 @@ function cmdApply(args) {
   if (base) reportSection(BASE, base);
   const vars = templateVars(envelope, args.profile);
   for (const name of marker.blocks ?? []) report(name, addBlock(envelope, name, vars, args));
+  reportVersion(envelope, marker, args.force);
+}
+
+// Only --force brings every husk-owned file to this version, so only it records the version.
+function reportVersion(envelope, marker, force) {
+  const had = marker.templates;
+  if (had === VERSION) return console.log(`templates ${VERSION}`);
+  if (!force) return console.log(`templates ${had ?? "not recorded"}, husk is ${VERSION}: apply --force brings the envelope to it`);
+  console.log(`templates ${had ?? "not recorded"} → ${VERSION}${dryRun ? "" : " (husk.json)"}`);
+  if (!dryRun) writeMarker(envelope, { ...marker, templates: VERSION });
 }
 
 function cmdAdd(args) {
@@ -530,6 +544,7 @@ try {
   else if (command === "add") cmdAdd(args);
   else if (command === "remove") cmdRemove(args);
   else if (command === "blocks") cmdBlocks();
+  else if (command === "version") console.log(`husk ${VERSION}`);
   else {
     console.log(USAGE);
     process.exit(command ? 1 : 0);

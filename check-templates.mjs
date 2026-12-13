@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Checks the markdown templates of this repository.
-//   node check-templates.mjs                 prose lines over 115 characters
+//   node check-templates.mjs                 prose lines over 115 characters; CHANGELOG.md names the version
 //   node check-templates.mjs --same <commit> files whose words differ from <commit>
 import { execFileSync } from 'node:child_process'
 import { readdirSync, readFileSync } from 'node:fs'
@@ -97,9 +97,18 @@ function checkSame(commit) {
   return failed
 }
 
+// A version without its entry in CHANGELOG.md is a release nobody can read about.
+function checkVersion() {
+  const { version } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
+  const top = /^## (\S+)/m.exec(readFileSync(join(root, 'CHANGELOG.md'), 'utf8'))?.[1]
+  if (top === version) return false
+  console.log(`CHANGELOG.md starts with ${top ?? 'no entry'}, package.json says ${version}`)
+  return true
+}
+
 const args = process.argv.slice(2)
 let failed
-if (args.length === 0) failed = checkWidth()
+if (args.length === 0) failed = [checkWidth(), checkVersion()].some(Boolean)
 else if (args.length === 2 && args[0] === '--same') failed = checkSame(args[1])
 else {
   console.error('usage: node check-templates.mjs [--same <commit>]')
