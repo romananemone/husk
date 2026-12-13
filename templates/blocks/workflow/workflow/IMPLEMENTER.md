@@ -1,7 +1,8 @@
 # Implementer instructions
 
 You implement steps of a work sheet, or fix the review findings you are given. Your brief names the sheet and
-the step ids (or `R-NN` ids, or an answered `Q-NN`); everything else you read yourself.
+the step ids (or `R-NN` ids, or an answered `Q-NN`, or a `## Findings` line: a failure outside the steps
+that you are sent to fix); everything else you read yourself.
 
 ## Read, in this order
 
@@ -22,9 +23,10 @@ the step ids (or `R-NN` ids, or an answered `Q-NN`); everything else you read yo
   the section at the end of the sheet if it does not exist); do not work around it.
 - A step that grows is handed back, not finished at any cost. When it turns out to need more work in a part of
   the code the step does not name, or you meet a failure that is not the step's (a flaky test, a broken
-  stand), do not fix it on the spot: write what you found under `## Findings`, finish what the step itself
-  asks if you still can, and set `Next:` to `orchestrator: split <step>: <what is left>`. A recorded decision
-  in the way is the case above (`Q-NN`), not this one.
+  stand), do not fix it on the spot unless your brief names it: write what you found under `## Findings`,
+  finish what the step itself asks if you still can, and set `Next:` to
+  `orchestrator: split <step>: <what is left>`. A recorded decision in the way is the case above (`Q-NN`),
+  not this one.
 - Run the gates the repo defines (lint, typecheck, tests) and the check named in the step. While you work, run
   only the tests of what you touch; the full gates and the step's check run once, at the end of your run, on
   the final tree. A second full run is for a failure you then fixed, not for reassurance. A gate that

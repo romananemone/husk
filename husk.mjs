@@ -5,7 +5,7 @@
 // blocks in ./templates/blocks/<name>/ add files the same way plus one section to AGENTS.md,
 // kept between <!-- husk:block NAME --> markers.
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -415,9 +415,11 @@ function cmdNew(args) {
     // The path was absent or empty before this call, so a worktree registered at it is this call's. A branch
     // is this call's only when it did not exist before.
     const left = [];
-    // Git spells the path its own way (slashes, the case of a drive letter), hence the folding.
+    // Git spells the path its own way (slashes, the case of a drive letter, a link resolved), hence the
+    // folding and the second spelling, taken while the envelope folder still exists.
     const fold = (p) => (process.platform === "win32" || process.platform === "darwin" ? resolve(p).toLowerCase() : resolve(p));
-    const registered = () => gitQuiet(source, "worktree", "list", "--porcelain").split("\n").some((l) => l.startsWith("worktree ") && fold(l.slice(9)) === fold(repo));
+    const spellings = [repo, join(realpathSync(envelope), REPO_DIR)].map(fold);
+    const registered = () => gitQuiet(source, "worktree", "list", "--porcelain").split("\n").some((l) => l.startsWith("worktree ") && spellings.includes(fold(l.slice(9))));
     if (triedWorktree) {
       try {
         if (registered()) gitQuiet(source, "worktree", "remove", "--force", repo);

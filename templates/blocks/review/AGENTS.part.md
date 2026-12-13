@@ -30,7 +30,7 @@ sheet's `<id>`). No sha printed = it failed, stop. A diff is always snapshot to 
 
 **When:** a chunk (one step, or the steps named for a batch) is implemented, its gates are green (one that
 `## Project facts` marks `once per chunk` ran before the first round and is recorded as a `gate:` entry; the
-orchestrator reruns it once the fixes are in, if the code changed since, not for every fix round), and
+orchestrator reruns it before the commit if the code changed since, not for every fix round), and
 every step's check is recorded reproducibly (command + result, or an artifact file); a check slower than
 about a minute and every artifact carry `@ <sha>`, the snapshot they ran on (`<step>-check`). A step whose
 artifact is `pending (<who>)` waits for that person before review. Only chunks that change or add files git tracks
@@ -75,13 +75,13 @@ last verdict on the line is the one that counts**:
 - `(changed)`: `CONTINUE` on a `PASS` when the chunk's behaviour changed after it (an answered `Q-NN`, an
   owner's edit, the fix of a `once per chunk` gate that went red), until the tick. The next round is full.
   Before a closure the change is in its diff anyway; what a closure does not see is acceptance that grew (a
-  `U-NN` sent to the chunk after its full round): then `(changed)` goes on the chunk's last round line,
-  whatever it says.
+  `U-NN` sent to the chunk after its full round): then `(changed)` goes on the chunk's last round line if
+  that is a `PASS` of either kind.
 
 **Fix loop**, after `PASS_AFTER_FIXES` or `CONTINUE`. The implementer fixes every `R-NN`, reruns the step's
 check and **replaces the result in the step line**, sets `open → fixed` with
 `fix: <file:lines> <what changed>`. A fix that changes what an artifact shows or a slow check exercises makes
-it stale: it is retaken before the next round (a `gate:` entry excepted: that one is retaken before the tick).
+it stale: it is retaken before the next round (a `gate:` entry excepted: retaken before the commit).
 A fix of a finding whose scenario can be run comes with a test that fails without the fix, recorded as
 `test: <file>` after `fix:`; without it a reviewer leaves the finding open.
 

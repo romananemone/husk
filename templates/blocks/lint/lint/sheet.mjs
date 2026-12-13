@@ -28,6 +28,8 @@ const envelope = join(dirname(fileURLToPath(import.meta.url)), "..");
 const slash = (p) => p.replace(/\\/g, "/");
 const chars = (s) => Array.from(s).length;
 const isPlaceholder = (s) => /<[^>]*>/.test(s);
+// `pending`, alone or with a note after it, is a promise; `pending orders shown` and `pending-orders.png` are not.
+const isPending = (s) => /^pending\s*(?:$|[^\w\s])/.test(s.trim()) && !/^pending[-.]\w/.test(s.trim());
 
 function discover() {
   const dir = join(envelope, "work");
@@ -169,7 +171,8 @@ function check(abs, path) {
   for (const s of steps) {
     if (!s.ticked) continue;
     // `check: …` or `check (command in steps/S1.md): …`
-    if (!/\bcheck(?:\s*\([^)]*\))?:\s*(?!pending\s*(?:[·(]|$))[^\s·]/.test(s.text)) add(s.line, "check", "ticked step has no `check:` result");
+    const result = /\bcheck(?:\s*\([^)]*\))?:([^·]*)/.exec(s.text)?.[1].trim();
+    if (!result || isPending(result)) add(s.line, "check", "ticked step has no `check:` result");
     if (/\bgate:[^·]*→\s*FAILED\b/i.test(s.text)) add(s.line, "gate", "ticked step has a gate recorded as FAILED");
   }
 
@@ -179,7 +182,7 @@ function check(abs, path) {
     // A name in backticks is taken whole, whatever it holds; outside backticks the list ends at `·`, `@`, `(`, `;`.
     for (const m of s.text.matchAll(/\bartifact:\s*((?:`[^`]*`|[^·@(;`])*)(@)?/g)) {
       const parts = m[1].match(/(?:`[^`]*`|[^,`])+/g) ?? [];
-      if (s.ticked && parts.some((p) => p.trim() === "pending")) add(s.line, "artifact", "ticked step has an artifact still pending");
+      if (s.ticked && parts.some(isPending)) add(s.line, "artifact", "ticked step has an artifact still pending");
       if (!s.ticked && !m[2]) continue;
       for (const part of parts) {
         // In backticks any name counts; a bare one ends at the first space and needs an extension to be read as a file.
@@ -209,9 +212,10 @@ function check(abs, path) {
     if (/^\s*- X-\d+\b/.test(l) && /\|\s*Owner TODO\s*\|/.test(l)) add(line, "placeholder", "X line still carries the template's alternatives");
 
     // A scenario sent to a step names a step of this sheet.
-    // The outcome is the last arrow that leads to steps; `→ S20 → rejected: …` is a rejected scenario.
-    const arrows = /^\s*-? ?U-\d+ ·/.test(l) ? l.split("→").slice(1).map((a) => a.trim()) : [];
-    const sent = !arrows.some((a) => /^(rejected|deferred)\b/.test(a)) && arrows.map((a) => /^(S\d+[A-Za-z]*(?:\s*,\s*S\d+[A-Za-z]*)*)(?![\w-])/.exec(a)).filter(Boolean).pop();
+    // The outcome follows the last arrow outside brackets: step ids and then nothing, or a note set off by
+    // punctuation. `→ S20 → rejected: …` is rejected; `→ S3 bucket listed` is not sorted yet.
+    const outcome = /^\s*-? ?U-\d+ ·/.test(l) && l.replace(/\([^)]*\)/g, "").split("→").pop();
+    const sent = outcome && /^\s*(S\d+[A-Za-z]*(?:\s*,\s*S\d+[A-Za-z]*)*)\s*(?:$|[^\w\s])/.exec(outcome);
     if (sent) for (const id of sent[1].split(/\s*,\s*/)) if (!known.has(id)) add(line, "scenario", `scenario is sent to ${id}, which is not a step of this sheet`);
 
     // A decision that copies the answer of a `Q-NN` starts with its id too: that is a reference.

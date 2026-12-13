@@ -167,7 +167,11 @@ test("a worktree that git made and then reported as failed is undone too", () =>
   git(source, "init", "-q");
   git(source, "add", "-A");
   git(source, "commit", "-q", "-m", "first");
+  // Another worktree whose folder is gone for now (a drive not plugged in): its registration is not this call's.
+  git(source, "worktree", "add", "-q", "-b", "elsewhere", join(ROOT, "wt-away"));
+  rmSync(join(ROOT, "wt-away"), { recursive: true, force: true });
   writeFileSync(join(source, ".git", "hooks", "post-checkout"), `#!/bin/sh\necho ran > "${join(ROOT, "hook-ran").replaceAll("\\", "/")}"\nexit 1\n`, { mode: 0o755 });
+  rmSync(join(ROOT, "hook-ran"), { force: true });
   const dir = join(ROOT, "wt-hook");
   const r = husk("new", dir, "--worktree", source, "--branch", "feat-hook");
   assert.equal(r.code, 1, r.out);
@@ -175,7 +179,7 @@ test("a worktree that git made and then reported as failed is undone too", () =>
   assert.match(r.err, /left nothing behind/);
   assert.ok(!existsSync(dir));
   assert.equal(git(source, "branch", "--list", "feat-hook"), "");
-  assert.equal(git(source, "worktree", "list").split("\n").length, 1);
+  assert.equal(git(source, "worktree", "list").split("\n").length, 2, "the absent worktree keeps its registration");
 });
 
 test("add --dry-run says that husk.json would change", () => {

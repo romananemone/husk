@@ -174,7 +174,12 @@ test("lint reports each broken rule by its name", () => {
   assert.equal(lint(SHEET.replace("sha: abc1234", "artifact: pending-orders.png · sha: abc1234"), { "pending-orders.png": "x" }).code, 0);
   assert.deepEqual(lint(SHEET.replace("sha: abc1234", "artifact: ok.png, pending (owner) · sha: abc1234"), { "ok.png": "x" }).rules, ["artifact"]);
   // A note after the step, with an arrow of its own or without, does not hide where the scenario is sent.
-  for (const tail of ["S9 (A → B)", "S9 — manual"]) assert.deepEqual(lint(SHEET + `\n## Scenarios\n\n- U-01 · a → b → ${tail}\n`).rules, ["scenario"]);
+  assert.deepEqual(lint(SHEET.replace("check: npm test → 3 passed", "check: pending @ abc1234")).rules, ["check"]);
+  assert.deepEqual(lint(SHEET.replace("sha: abc1234", "artifact: pending — waiting for owner · sha: abc1234")).rules, ["artifact"]);
+  // A scenario not sorted yet may describe an outcome that starts like a step id.
+  assert.equal(lint(SHEET + "\n## Scenarios\n\n- U-01 · operator opens storage → S3 bucket listed\n- U-02 · a → b → S2 (fallback → S9)\n").code, 0);
+  for (const tail of ["S9 (A → B)", "S9 — manual", "S9 (fallback → S2)"]) assert.deepEqual(lint(SHEET + `\n## Scenarios\n\n- U-01 · a → b → ${tail}\n`).rules, ["scenario"]);
+  assert.deepEqual(lint(SHEET + "\n## Scenarios\n\n- U-01 · submit bad form → rejected with 403 → S9\n").rules, ["scenario"]);
   // Only a `Q-NN` may be repeated under Decisions.
   assert.ok(lint(SHEET.replace("## Steps", "## Decisions\n\n  - R-01 low · open · a.ts:1 · copy · scenario: x → y\n\n## Steps")).rules.includes("id"));
   for (const [rule, text] of Object.entries(cases)) {
