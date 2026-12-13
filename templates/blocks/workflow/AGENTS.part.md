@@ -2,8 +2,8 @@
 
 Implementer: **opus** (change here and in `.claude/agents/implementer.md`). The main chat plans, delegates,
 verifies and keeps the sheet. It writes code only when the edit is smaller than the brief would be: one line,
-one import, a typo. Its context is the only one that lives through the whole work item; every file it opens
-to code stays there and crowds out the plan. The implementer's instructions are `workflow/IMPLEMENTER.md`.
+one import, a typo: its context is the only one that lives through the whole work item. The implementer's
+instructions are `workflow/IMPLEMENTER.md`.
 Without subagents (a plain CLI), an implementer or reviewer is a separate headless session with the same brief.
 
 1. **Context.** The owner gives the feature context. Read the repo's own rules once (`repo/AGENTS.md`,
@@ -27,16 +27,13 @@ Without subagents (a plain CLI), an implementer or reviewer is a separate headle
    and again when one reports a broken stand, run the `Preflight` command of `## Project facts` if one is
    written; red → no brief goes out until it is green or the owner says go. One step (or a small batch) that
    changes code → one implementer subagent. Brief = the path of `workflow/IMPLEMENTER.md`, the sheet path and
-   the step ids, not a retelling. The implementer records each check reproducibly in the step line
-   (`check: pytest -q → 48 passed`, or `· artifact: s2-settings.png` in the item's folder for anything not
-   reproducible in a minute; with the review block it ends `@ <sha>`). When it cannot make the artifact
-   itself (no scripted driver), it writes `artifact: pending (<who>)` and hands back; the orchestrator or the
-   owner supplies it before the review, and with the review block the orchestrator takes its `@ <sha>`
-   snapshot when it files it, provided the code has not changed since the artifact was made (else it is made
-   again); without, no `@`. A step that changes no code is performed by whoever the step names; the
-   orchestrator writes the result into its `check:` from that person's words. An implementer that stopped
-   half-way (a dead session, a pause) leaves a tree that is still the item's: brief a fresh one with the same
-   ids it was sent (steps, `R-NN`, `Q-NN`, a `## Findings` line).
+   the step ids, not a retelling. An artifact it leaves `pending (<who>)` is supplied by the orchestrator or
+   the owner before the review; with the review block the orchestrator takes its `@ <sha>` snapshot when it
+   files it, provided the code has not changed since the artifact was made (else it is made again); without,
+   no `@`. A step that changes no code is performed by whoever the step names; the orchestrator writes the
+   result into its `check:` from that person's words. An implementer that stopped half-way (a dead session, a
+   pause) leaves a tree that is still the item's: brief a fresh one with the same ids it was sent (steps,
+   `R-NN`, `Q-NN`, a `## Findings` line).
 5. **Verify.** Do not take the implementer's summary on trust: read the diff and check it against the step and
    the decisions. Rerun the gates only when you changed the tree after the implementer or its recorded output
    does not add up; the reviewer reruns the recorded check anyway. An implementer that handed back with
@@ -47,16 +44,14 @@ Without subagents (a plain CLI), an implementer or reviewer is a separate headle
    `## Findings` line, its diff reviewed with the rest.
    Then the gates marked `once per chunk` (below), then the review (see `## Review` if the block is present).
    Update the `Next:` line in the sheet header at every handoff: who acts next and on what. On resume, check
-   `Next:` against the sheet: a `gate:` recorded as failed → an implementer first, or the rerun
-   if `Next:` says one already handed back since; the chunk's last verdict
-   `CONTINUE` or `PASS_AFTER_FIXES` and no `R-NN` of it `open` → brief the reviewer, or close the round
-   yourself where the review block lets you; `STOP_OWNER` → `(approach)` if the review block allows it, else
-   wait for the owner.
-6. **Fix loop**, after `PASS_AFTER_FIXES` or `CONTINUE`. Findings go to a fresh implementer every round, never
-   back into the context that wrote the code: it has grown, and the sheet carries what the fix needs (brief =
-   IMPLEMENTER.md path + sheet path + `R-NN` ids, or the id of an answered `Q-NN` that changes code). You read
-   the fix diff against each scenario, then start the next round. Critical is not the same as hard: critical
-   findings also go to the implementer.
+   `Next:` against the sheet: a `gate:` recorded as failed → an implementer first, or the rerun if `Next:`
+   says one already handed back since; the chunk's last verdict `CONTINUE` or `PASS_AFTER_FIXES` and no
+   `R-NN` of it `open` → brief the reviewer, or close the round yourself where the review block lets you;
+   `STOP_OWNER` → `(approach)` if the review block allows it, else wait for the owner.
+6. **Fix loop**, after `PASS_AFTER_FIXES` or `CONTINUE`. Findings, `high` ones too, go to a fresh implementer
+   every round, never back into the context that wrote the code (brief = IMPLEMENTER.md path + sheet path +
+   `R-NN` ids, or the id of an answered `Q-NN` that changes code). You read the fix diff against each
+   scenario, then start the next round.
 7. **Commit.** Who commits code is a project fact (`## Project facts` → Commits, or your own section of this
    file); if it is not written yet, ask the owner once and write it there. When the agent commits, the
    orchestrator does it, never the implementer: `git -C repo add -A && git -C repo commit -m …` (the tree
@@ -67,10 +62,9 @@ Without subagents (a plain CLI), an implementer or reviewer is a separate headle
    when deferred, filled in from `git -C repo log` before archive), dispatch each `X-NN` of the chunk and each
    `gaps` line that names unverified behaviour (new step, `Owner TODO`, or `dropped: <why>`), update `Next:`,
    then stage the sheet and the item's files, `git add repo`, and commit this envelope's git (any message; the
-   gitlink records the code sha). Tell
-   the owner in chat what he would otherwise have to
-   open the sheet for: what changed, the check results as run, the artifact paths, decisions the orchestrator took
-   (the `(orchestrator, product)` ones listed apart), open `Q-NN` and `X-NN`.
+   gitlink records the code sha). Tell the owner in chat what he would otherwise have to open the sheet for:
+   what changed, the check results as run, the artifact paths, decisions the orchestrator took (the
+   `(orchestrator, product)` ones listed apart), open `Q-NN` and `X-NN`.
 
 **Gates marked `once per chunk`** (`## Project facts`) are yours alone: never an implementer's, and never a
 step's own `check:`. Run each once the chunk's steps are implemented, before the first round, and again before
@@ -102,10 +96,7 @@ owner's, asked without a default.
 An orchestrator decision of any kind never replaces one the owner took: when a new instruction contradicts a
 recorded decision, name the conflict first, then act.
 
-The implementer and the reviewer are never the same subagent. Nobody reviews their own fix.
-
 **Corrections become checks, not rules.** When the owner or a reviewer corrects the same class of mistake a
 second time, the fix is not a new line in this file: write `lint candidate: <what>` under `## Decisions` and
 make it a step that adds a lint rule, a type or a test in `repo/`, unless one already covers it or no check in
-code can catch it (then a `Known traps` line). A rule in prose holds sometimes; a check in code holds every
-time.
+code can catch it (then a `Known traps` line).

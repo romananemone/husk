@@ -37,9 +37,8 @@ artifact is `pending (<who>)` waits for that person before review. Only chunks t
 in `repo/` are reviewed, docs included; any other step closes on its recorded check alone.
 
 **Brief = three things, nothing else:** the path of `review/REVIEWER.md`, the path of the sheet, the step ids
-written exactly as the header writes them (`S1-S2`, ASCII hyphen, not `S1, S2`). No retelling of the change, no
-opinion, no summary from the implementer. Before briefing, the orchestrator writes the `Next:` line.
-While the reviewer runs, nobody edits the code: it reads the tree, not only the diff.
+written exactly as the header writes them (`S1-S2`, ASCII hyphen, not `S1, S2`). Before briefing, the
+orchestrator writes the `Next:` line. While the reviewer runs, nobody edits the code: it reads the tree.
 
 Severity is the class of consequence (`high` / `med` / `low`), and every finding carries a scenario. The tiers
 and a filled example of `## Review` are in `review/REVIEWER.md`.
@@ -74,9 +73,7 @@ last verdict on the line is the one that counts**:
   stays `(owner)`'s.
 - `(changed)`: `CONTINUE` on a `PASS` when the chunk's behaviour changed after it (an answered `Q-NN`, an
   owner's edit, the fix of a `once per chunk` gate that went red), until the tick. The next round is full.
-  Before a closure the change is in its diff anyway; what a closure does not see is acceptance that grew (a
-  `U-NN` sent to the chunk after its full round): then `(changed)` goes on the chunk's last round line if
-  that is a `PASS` or a `PASS_AFTER_FIXES`.
+  Before a closure the change is in its diff anyway. A late `U-NN`: `scenarios` block.
 
 **Fix loop**, after `PASS_AFTER_FIXES` or `CONTINUE`. The implementer fixes every `R-NN`, reruns the step's
 check and **replaces the result in the step line**, sets `open → fixed` with

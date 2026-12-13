@@ -436,13 +436,20 @@ function cmdNew(args) {
         for (const dir of madeParents) rmdirSync(dir);
       } catch {}
     }
-    if (triedWorktree) {
+    // Each is looked at on its own: a git that cannot tell (undefined) makes it "maybe", never silence.
+    const still = (look) => {
       try {
-        if (!registeredBefore && registered()) left.push(`the worktree registration of ${repo} in ${source}`);
-        if (!branchExisted && gitQuiet(source, "branch", "--list", branch) !== "") gitQuiet(source, "branch", "-D", branch);
+        return look();
       } catch {
-        left.push(`maybe branch ${branch} in ${source}`);
+        return undefined;
       }
+    };
+    const leftIf = (there, what) => there !== false && left.push(`${there ? "" : "maybe "}${what}`);
+    const branchThere = () => gitQuiet(source, "branch", "--list", branch) !== "";
+    if (triedWorktree && !registeredBefore) leftIf(still(registered), `the worktree registration of ${repo} in ${source}`);
+    if (triedWorktree && !branchExisted) {
+      still(() => branchThere() && gitQuiet(source, "branch", "-D", branch));
+      leftIf(still(branchThere), `branch ${branch} in ${source}`);
     }
     if (existsSync(envelope) && (!envelopeExisted || readdirSync(envelope).length)) left.push(envelope);
     fail(`new failed and left ${left.length ? `behind: ${left.join(", ")}` : "nothing behind"}: ${error.message.split("\n")[0]}`);

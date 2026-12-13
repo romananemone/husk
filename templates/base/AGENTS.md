@@ -62,11 +62,10 @@ them before touching code.
 - A sheet is archived when the owner says the work item is closed, not before.
 - Archive = set `Status: done`, move the item's folder to `archive/`, add one line to `archive/INDEX.md`:
   date, id, title, 1–3 lasting conclusions, then stage all of it, `git add repo`, and commit this git.
-- Before any commit of this git, `git add repo`: the gitlink then records the code sha the sheets refer to
-  (`ignore = all` keeps it out of `status`, it does not update itself).
+- Before any commit of this git, `git add repo`: the gitlink then records the code sha the sheets refer to.
 - Before archiving, check whether a conclusion belongs in `docs/`; if yes, write it there and link it.
 - Do not read `archive/` during normal work. Go there only on an explicit request or when `INDEX.md`
-  points to a decision relevant to the current task. Old sheets contain superseded names and rejected ideas.
+  points to a decision relevant to the current task.
 
 ## Docs (`docs/`)
 

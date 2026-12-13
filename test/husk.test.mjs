@@ -182,6 +182,22 @@ test("a worktree that git made and then reported as failed is undone too", () =>
   assert.equal(git(source, "worktree", "list").split("\n").length, 2, "the absent worktree keeps its registration");
 });
 
+test("a failed new names the registration and the branch it could not remove", () => {
+  const source = join(ROOT, "source-lock");
+  mkdirSync(source);
+  writeFileSync(join(source, "a.txt"), "a\n");
+  git(source, "init", "-q");
+  git(source, "add", "-A");
+  git(source, "commit", "-q", "-m", "first");
+  // A locked worktree is not removed, and its branch, still checked out there, cannot be deleted.
+  writeFileSync(join(source, ".git", "hooks", "post-checkout"), `#!/bin/sh\ngit worktree lock "$(pwd)"\nexit 1\n`, { mode: 0o755 });
+  const r = husk("new", join(ROOT, "wt-lock"), "--worktree", source, "--branch", "feat-lock");
+  assert.equal(r.code, 1, r.out);
+  assert.match(r.err, /left behind: the worktree registration of .*wt-lock.* in .*source-lock, branch feat-lock in /);
+  assert.doesNotMatch(r.err, /maybe/);
+  assert.notEqual(git(source, "branch", "--list", "feat-lock"), "");
+});
+
 test("add --dry-run says that husk.json would change", () => {
   const dir = envelope();
   assert.match(husk("add", "lint", dir, "--dry-run").out, /wrote\s+husk\.json \(adds lint/);
