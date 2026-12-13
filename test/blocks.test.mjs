@@ -163,6 +163,12 @@ test("lint reports each broken rule by its name", () => {
 test("lint checks that a named artifact exists and is not empty", () => {
   const text = SHEET.replace("check: pending", "check: seen · artifact: shot.png, logs/run.log @ abc1234 (run 1: old.log)");
   assert.deepEqual(lint(text).rules, ["artifact", "artifact"]);
+  // An open step may name the file it plans to make; a ticked one, or one with its `@ <sha>`, is checked.
+  assert.equal(lint(SHEET.replace("check: pending", "check: pending · artifact: planned.png")).code, 0);
+  assert.deepEqual(lint(SHEET.replace("sha: abc1234", "artifact: gone.png · sha: abc1234")).rules, ["artifact"]);
+  // The name may stand in backticks or be followed by a description.
+  assert.deepEqual(lint(SHEET.replace("check: pending", "artifact: `s2.png` @ abc1234")).rules, ["artifact"]);
+  assert.deepEqual(lint(SHEET.replace("check: pending", "artifact: s3.png — the login page @ abc1234")).rules, ["artifact"]);
   const dir = envelope("lint");
   const item = join(dir, "work", "001-x");
   mkdirSync(join(item, "logs"), { recursive: true });

@@ -158,6 +158,44 @@ test("new --clone that fails leaves no folder behind", () => {
   assert.ok(!existsSync(dir));
 });
 
+test("new that fails after the worktree exists leaves the source repository as it was", () => {
+  const source = join(ROOT, "source-rollback");
+  mkdirSync(source);
+  writeFileSync(join(source, "a.txt"), "a\n");
+  git(source, "init", "-q");
+  git(source, "add", "-A");
+  git(source, "commit", "-q", "-m", "first");
+  const branches = git(source, "branch", "--list");
+
+  // An unknown profile is refused before anything is made.
+  const dir = join(ROOT, "deep", "er", "wt-bad");
+  const r = husk("new", dir, "--worktree", source, "--profile", "typo");
+  assert.equal(r.code, 1);
+  assert.match(r.err, /no template profile typo/);
+  assert.ok(!existsSync(join(ROOT, "deep")));
+  assert.equal(git(source, "branch", "--list"), branches);
+
+  // A worktree that cannot be added (git refuses the branch name) removes the folders this call made.
+  const blocked = join(ROOT, "deep3", "wt");
+  const r2 = husk("new", blocked, "--worktree", source, "--branch", "bad..name");
+  assert.equal(r2.code, 1);
+  assert.match(r2.err, /left nothing behind/);
+  assert.ok(!existsSync(join(ROOT, "deep3")), "the parent folder made by this call is removed too");
+  assert.equal(git(source, "branch", "--list"), branches);
+  assert.equal(git(source, "worktree", "list").split("\n").length, 1);
+});
+
+test("new --clone of a repository without commits leaves nothing behind", () => {
+  const empty = join(ROOT, "empty-remote");
+  mkdirSync(empty);
+  git(empty, "init", "-q");
+  const dir = join(ROOT, "from-empty");
+  const r = husk("new", dir, "--clone", empty);
+  assert.equal(r.code, 1);
+  assert.match(r.err, /no commits yet/);
+  assert.ok(!existsSync(dir));
+});
+
 test("new --worktree makes an envelope on a branch", () => {
   const source = join(ROOT, "source");
   mkdirSync(source);

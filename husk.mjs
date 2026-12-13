@@ -364,21 +364,36 @@ function cmdNew(args) {
   if (!args.clone && !args.worktree) fail("new needs --clone <url> or --worktree <repo-path>");
   const source = args.worktree && resolve(args.worktree);
   if (source && !isGitRepo(source)) fail(`${source} is not a git repository`);
-  const existed = existsSync(envelope);
+  templateDir(args.profile ?? "base");
+  // What this call creates and so may remove again: the topmost folder that did not exist, or only repo/
+  // inside an empty folder that did; for a worktree also its registration and a branch made here.
+  let created = join(envelope, REPO_DIR);
+  if (!existsSync(envelope)) for (created = envelope; !existsSync(dirname(created)); created = dirname(created));
   mkdirSync(envelope, { recursive: true });
   const repo = join(envelope, REPO_DIR);
-  // A clone or worktree that fails leaves nothing behind: the folder was empty or absent before this call.
+  const branch = args.branch ?? basename(envelope).replace(/[^A-Za-z0-9._\/-]+/g, "-");
+  let madeBranch = false;
+  let checkedOut = false;
   try {
     if (args.clone) {
       git(envelope, "clone", "-q", args.clone, REPO_DIR);
     } else {
-      const branch = args.branch ?? basename(envelope).replace(/[^A-Za-z0-9._\/-]+/g, "-");
       const exists = git(source, "branch", "--list", branch) !== "";
+      madeBranch = !exists;
       git(source, ...(exists ? ["worktree", "add", repo, branch] : ["worktree", "add", "-b", branch, repo]));
     }
+    checkedOut = true;
+    gitQuiet(repo, "rev-parse", "--verify", "HEAD");
   } catch (error) {
-    rmSync(existed ? repo : envelope, { recursive: true, force: true });
-    fail(`new failed and left nothing behind: ${error.message.split("\n")[0]}`);
+    rmSync(created, { recursive: true, force: true });
+    if (source) {
+      try {
+        gitQuiet(source, "worktree", "prune");
+        if (madeBranch) gitQuiet(source, "branch", "-D", branch);
+      } catch {}
+    }
+    const why = checkedOut ? "the repository has no commits yet" : error.message.split("\n")[0];
+    fail(`new failed and left nothing behind: ${why}`);
   }
   initEnvelope(envelope, args);
 }

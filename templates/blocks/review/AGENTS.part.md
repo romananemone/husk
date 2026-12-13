@@ -27,11 +27,12 @@ sheet's `<id>`). No sha printed = it failed, stop. A diff is always snapshot to 
   or a pull → one line in `## Findings`; behaviour → `(changed)` before the tick; after the tick, the next
   chunk's `Review base` is that `at:` instead of a fresh snapshot, so the difference is reviewed with it.
 
-**When:** a chunk (one step, or the steps named for a batch) is implemented, its gates are green, and every
-step's check is recorded reproducibly (command + result, or an artifact file); a check slower than about a
-minute and every artifact carry `@ <sha>`, the snapshot they ran on (`<step>-check`). A step whose artifact is
-`pending (<who>)` waits for that person before review. Only chunks that change files git tracks in `repo/` are
-reviewed, docs included; any other step closes on its recorded check alone.
+**When:** a chunk (one step, or the steps named for a batch) is implemented, its gates are green (one that
+`## Project facts` marks `once per chunk` ran once before the first round and is not rerun for fixes), and
+every step's check is recorded reproducibly (command + result, or an artifact file); a check slower than
+about a minute and every artifact carry `@ <sha>`, the snapshot they ran on (`<step>-check`). A step whose
+artifact is `pending (<who>)` waits for that person before review. Only chunks that change files git tracks
+in `repo/` are reviewed, docs included; any other step closes on its recorded check alone.
 
 **Brief = three things, nothing else:** the path of `review/REVIEWER.md`, the path of the sheet, the step ids
 written exactly as the header writes them (`S1-S2`, ASCII hyphen, not `S1, S2`). No retelling of the change, no
@@ -81,7 +82,8 @@ last verdict on the line is the one that counts**:
   `STOP_OWNER`, a finding that is the owner's, or an open `Q-NN` → the owner. `PASS` with findings open
   stays `(owner)`'s.
 - `(changed)`: `CONTINUE` on a `PASS` when the chunk's behaviour changed after it (an answered `Q-NN`, an
-  owner's edit), until the tick. The next round is full. Before a closure the change is in its diff anyway.
+  owner's edit, the fix of a `once per chunk` gate that went red), until the tick. The next round is full.
+  Before a closure the change is in its diff anyway.
 
 **Fix loop**, after `PASS_AFTER_FIXES` or `CONTINUE`. The implementer fixes every `R-NN`, reruns the step's
 check and **replaces the result in the step line**, sets `open → fixed` with
@@ -117,7 +119,8 @@ open.
   then looks for new problems. An `R-NN` still open counts as a finding of the round.
 - `R-NN` lines are never deleted or reworded. The implementer changes only `open → fixed` and appends
   `fix: …` (and `test: …`, `tried: …`); a reviewer sets `fixed → open` on one still open. `skipped` is written
-  by the orchestrator with the owner's word and counts as `closed`.
+  by the orchestrator and counts as `closed`: with the owner's word, or as `skipped (U-NN deferred)` on a
+  finding about nothing but a scenario it deferred (`scenarios` block).
 - When a step closes, the orchestrator moves the rounds of its chunk, unchanged, to `review-closed.md` beside
   the sheet. The round lines stay, and one line under `## Review` keeps the numbering:
   `closed rounds: review-closed.md · last: R-14 X-06`. `Q-NN` lines stay in the sheet.

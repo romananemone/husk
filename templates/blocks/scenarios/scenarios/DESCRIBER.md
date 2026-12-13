@@ -23,8 +23,8 @@ Add `## Scenarios` to the sheet if it is missing. Under it, only:
   small goal, and do not squeeze a wide one: past about fifteen, keep writing and add one line
   `wide: <how the goal splits into items>`. A scenario that repeats another with a different value is not one.
 - among them, what goes wrong: an error, an interruption, two actions at once, a state that went stale. At
-  least two, unless the goal has no such path. A goal that hides, removes or restricts data gets at least one
-  that is an invariant over everything returned.
+  least two when you wrote five or more, one when fewer, none only if the goal has no such path. A goal that
+  hides, removes or restricts data gets at least one that is an invariant over everything returned.
 - `gap: <what the goal and the decisions leave open: two behaviours a user would tell apart>`, one line each.
 - at most one line `outside: <ideas beyond the goal>`.
 

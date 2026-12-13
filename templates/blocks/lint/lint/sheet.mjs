@@ -157,11 +157,14 @@ function check(abs, path) {
     else if (s.ticked && s.text.includes("@ <sha>")) add(s.line, "placeholder", "ticked step still has the literal `@ <sha>`");
   }
 
-  // artifact: a file a step names beside the sheet exists and is not empty
+  // artifact: a file a step names beside the sheet exists and is not empty. A step still open may name the
+  // file it plans to make: it is checked once it is ticked or the artifact carries its `@ <sha>`.
   for (const s of steps) {
-    for (const m of s.text.matchAll(/\bartifact:\s*([^·@(;]*)/g)) {
-      for (const name of m[1].split(",").map((n) => n.trim())) {
-        if (!/^[\w./\\-]+\.\w+$/.test(name)) continue;
+    for (const m of s.text.matchAll(/\bartifact:\s*([^·@(;]*)(@)?/g)) {
+      if (!s.ticked && !m[2]) continue;
+      for (const part of m[1].split(",")) {
+        const name = /^[\w./\\-]+\.[A-Za-z]\w*/.exec(part.trim().replace(/^`/, ""))?.[0];
+        if (!name) continue;
         const file = join(dirname(abs), name);
         if (!existsSync(file)) add(s.line, "artifact", `${name} is named as an artifact and is not beside the sheet`);
         else if (statSync(file).size === 0) add(s.line, "artifact", `${name} is named as an artifact and is empty`);
