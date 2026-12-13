@@ -1,0 +1,182 @@
+// Smoke tests of the CLI: each runs husk.mjs as a process against folders in the system temp directory.
+import assert from "node:assert/strict";
+import { execFileSync, spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { after, test } from "node:test";
+import { fileURLToPath } from "node:url";
+
+const HUSK = join(dirname(fileURLToPath(import.meta.url)), "..", "husk.mjs");
+const ROOT = mkdtempSync(join(tmpdir(), "husk-test-"));
+const ENV = {
+  ...process.env,
+  GIT_AUTHOR_NAME: "t",
+  GIT_AUTHOR_EMAIL: "t@localhost",
+  GIT_COMMITTER_NAME: "t",
+  GIT_COMMITTER_EMAIL: "t@localhost",
+};
+after(() => rmSync(ROOT, { recursive: true, force: true }));
+
+const git = (cwd, ...args) => execFileSync("git", args, { cwd, env: ENV, stdio: ["ignore", "pipe", "pipe"] }).toString().trim();
+function husk(...args) {
+  const r = spawnSync(process.execPath, [HUSK, ...args], { cwd: ROOT, env: ENV, encoding: "utf8" });
+  return { code: r.status, out: r.stdout, err: r.stderr };
+}
+const read = (dir, rel) => readFileSync(join(dir, rel), "utf8");
+
+let counter = 0;
+// A code repository with one commit, then an envelope made around it by `wrap`.
+function envelope() {
+  const dir = join(ROOT, `e${++counter}`);
+  mkdirSync(dir);
+  writeFileSync(join(dir, "code.txt"), "code\n");
+  git(dir, "init", "-q");
+  git(dir, "add", "-A");
+  git(dir, "commit", "-q", "-m", "first");
+  const r = husk("wrap", dir);
+  assert.equal(r.code, 0, r.err);
+  return dir;
+}
+
+test("wrap moves the code to repo/ and commits a clean envelope", () => {
+  const dir = envelope();
+  assert.equal(read(dir, "repo/code.txt"), "code\n");
+  for (const f of ["AGENTS.md", "husk.json", "work/_TEMPLATE.md", "archive/INDEX.md", ".gitmodules"]) assert.ok(existsSync(join(dir, f)), f);
+  assert.equal(git(dir, "status", "--porcelain"), "");
+  assert.match(git(dir, "ls-files", "-s", "repo"), /^160000 /);
+});
+
+test("apply on a fresh envelope writes nothing", () => {
+  const dir = envelope();
+  const r = husk("apply", dir);
+  assert.equal(r.code, 0, r.err);
+  assert.doesNotMatch(r.out, /^(wrote|updated|added)/m);
+  assert.equal(git(dir, "status", "--porcelain"), "");
+});
+
+test("add puts a block's files and section in, remove takes them out again", () => {
+  const dir = envelope();
+  const before = read(dir, "AGENTS.md");
+  assert.equal(husk("add", "review", dir).code, 0);
+  assert.match(read(dir, "AGENTS.md"), /<!-- husk:block review -->[\s\S]*<!-- \/husk:block review -->/);
+  assert.ok(existsSync(join(dir, "review", "REVIEWER.md")));
+  assert.deepEqual(JSON.parse(read(dir, "husk.json")).blocks, ["review"]);
+
+  assert.equal(husk("remove", "review", dir).code, 0);
+  assert.equal(read(dir, "AGENTS.md"), before);
+  assert.ok(!existsSync(join(dir, "review")));
+  assert.deepEqual(JSON.parse(read(dir, "husk.json")).blocks, []);
+});
+
+test("remove keeps a block file the owner edited", () => {
+  const dir = envelope();
+  husk("add", "review", dir);
+  writeFileSync(join(dir, "review", "REVIEWER.md"), "mine\n");
+  const r = husk("remove", "review", dir);
+  assert.match(r.out, /kept\s+review[\\/]REVIEWER\.md \(edited locally\)/);
+  assert.equal(read(dir, "review/REVIEWER.md"), "mine\n");
+});
+
+test("apply --force refreshes husk text and never the owner's", () => {
+  const dir = envelope();
+  husk("add", "project-facts", dir);
+  husk("add", "review", dir);
+  const agents = read(dir, "AGENTS.md");
+  const facts = "<!-- husk:block project-facts -->\n## Project facts\n\nmine\n<!-- /husk:block project-facts -->";
+  const edited = agents
+    .replace("## Layout", "## Layout EDITED")
+    .replace(/<!-- husk:block project-facts -->[\s\S]*<!-- \/husk:block project-facts -->/, facts) + "\n## My own section\n\nkeep me\n";
+  assert.notEqual(edited, agents);
+  writeFileSync(join(dir, "AGENTS.md"), edited);
+  writeFileSync(join(dir, "docs", "README.md"), "my docs\n");
+  writeFileSync(join(dir, "archive", "INDEX.md"), "my index\n");
+  writeFileSync(join(dir, "review", "REVIEWER.md"), "stale\n");
+
+  assert.equal(husk("apply", dir).code, 0);
+  assert.match(read(dir, "AGENTS.md"), /## Layout EDITED/, "without --force nothing is replaced");
+  assert.equal(read(dir, "review/REVIEWER.md"), "stale\n");
+
+  const r = husk("apply", dir, "--force");
+  assert.equal(r.code, 0, r.err);
+  const now = read(dir, "AGENTS.md");
+  assert.doesNotMatch(now, /## Layout EDITED/);
+  assert.ok(now.includes(facts), "the project-facts section is the owner's");
+  assert.match(now, /## My own section\n\nkeep me/);
+  assert.equal(read(dir, "docs/README.md"), "my docs\n");
+  assert.equal(read(dir, "archive/INDEX.md"), "my index\n");
+  assert.notEqual(read(dir, "review/REVIEWER.md"), "stale\n");
+});
+
+test("apply --dry-run reports and writes nothing", () => {
+  const dir = envelope();
+  husk("add", "review", dir);
+  writeFileSync(join(dir, "AGENTS.md"), read(dir, "AGENTS.md").replace("## Layout", "## Layout EDITED"));
+  writeFileSync(join(dir, "review", "REVIEWER.md"), "stale\n");
+  rmSync(join(dir, "work", "_TEMPLATE.md"));
+  const agents = read(dir, "AGENTS.md");
+
+  const r = husk("apply", dir, "--force", "--dry-run");
+  assert.equal(r.code, 0, r.err);
+  assert.match(r.out, /^dry run:/);
+  assert.match(r.out, /updated AGENTS\.md base region/);
+  assert.match(r.out, /wrote\s+review[\\/]REVIEWER\.md/);
+  assert.equal(read(dir, "AGENTS.md"), agents);
+  assert.equal(read(dir, "review/REVIEWER.md"), "stale\n");
+  assert.ok(!existsSync(join(dir, "work", "_TEMPLATE.md")));
+});
+
+test("add --dry-run leaves the envelope as it was", () => {
+  const dir = envelope();
+  const r = husk("add", "lint", dir, "--dry-run");
+  assert.equal(r.code, 0, r.err);
+  assert.ok(!existsSync(join(dir, "lint")));
+  assert.deepEqual(JSON.parse(read(dir, "husk.json")).blocks, []);
+  assert.equal(git(dir, "status", "--porcelain"), "");
+});
+
+test("--dry-run is refused for a command that cannot honour it", () => {
+  const r = husk("remove", "review", "--dry-run");
+  assert.equal(r.code, 1);
+  assert.match(r.err, /--dry-run works with apply and add only/);
+});
+
+test("an option without its value is refused", () => {
+  for (const argv of [["new", "x", "--clone"], ["new", "x", "--worktree", "--branch", "b"]]) {
+    const r = husk(...argv);
+    assert.equal(r.code, 1);
+    assert.match(r.err, /needs a value/);
+  }
+  assert.ok(!existsSync(join(ROOT, "x")));
+});
+
+test("new --clone that fails leaves no folder behind", () => {
+  const dir = join(ROOT, "failed-clone");
+  const r = husk("new", dir, "--clone", join(ROOT, "no-such-repo"));
+  assert.equal(r.code, 1);
+  assert.match(r.err, /left nothing behind/);
+  assert.ok(!existsSync(dir));
+});
+
+test("new --worktree makes an envelope on a branch", () => {
+  const source = join(ROOT, "source");
+  mkdirSync(source);
+  writeFileSync(join(source, "a.txt"), "a\n");
+  git(source, "init", "-q");
+  git(source, "add", "-A");
+  git(source, "commit", "-q", "-m", "first");
+  const dir = join(ROOT, "wt");
+  const r = husk("new", dir, "--worktree", source, "--branch", "feature");
+  assert.equal(r.code, 0, r.err);
+  assert.equal(read(dir, "repo/a.txt"), "a\n");
+  assert.equal(git(join(dir, "repo"), "rev-parse", "--abbrev-ref", "HEAD"), "feature");
+});
+
+test("a section marker without its end is reported, not guessed", () => {
+  const dir = envelope();
+  husk("add", "review", dir);
+  writeFileSync(join(dir, "AGENTS.md"), read(dir, "AGENTS.md").replace("<!-- /husk:block review -->", ""));
+  const r = husk("apply", dir);
+  assert.equal(r.code, 1);
+  assert.match(r.err, /husk:block review --> without/);
+});

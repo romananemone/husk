@@ -4,7 +4,7 @@
   "description": "Wraps a code repository in an envelope folder that holds the agent process files in its own git",
   "type": "module",
   "bin": { "husk": "./husk.mjs" },
-  "scripts": { "check": "node check-templates.mjs" },
+  "scripts": { "check": "node check-templates.mjs", "test": "node --test" },
   "files": ["husk.mjs", "templates"],
   "license": "MIT"
 }

@@ -24,7 +24,16 @@ const USAGE = `usage:
 options: --profile <name>   templates/<name>, default base
          --init-git         wrap: a folder without .git gets "git init" + an initial commit first
          --no-commit        do not create the initial envelope commit
-         --force            apply, add: refresh husk-owned files, the base region and block sections (never your data files)`;
+         --force            apply, add: refresh husk-owned files, the base region and block sections (never your data files)
+         --dry-run          apply, add: print what would change, write nothing`;
+
+// Set by --dry-run: every write of apply and add goes through these two and is skipped.
+let dryRun = false;
+function writeFile(path, text) {
+  if (dryRun) return;
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, text);
+}
 
 function fail(message) {
   console.error(`husk: ${message}`);
@@ -59,8 +68,12 @@ function parseArgs(argv) {
   const args = { _: [], profile: undefined, commit: true, force: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
-    if (a === "--clone" || a === "--worktree" || a === "--branch" || a === "--profile") args[a.slice(2)] = argv[++i];
-    else if (a === "--no-commit") args.commit = false;
+    if (a === "--clone" || a === "--worktree" || a === "--branch" || a === "--profile") {
+      const value = argv[++i];
+      if (value === undefined || value.startsWith("--")) fail(`${a} needs a value`);
+      args[a.slice(2)] = value;
+    } else if (a === "--no-commit") args.commit = false;
+    else if (a === "--dry-run") args.dryRun = true;
     else if (a === "--init-git") args.initGit = true;
     else if (a === "--force") args.force = true;
     else if (a.startsWith("--")) fail(`unknown option ${a}`);
@@ -137,13 +150,13 @@ function copyTemplates(src, envelope, vars, { force, skip = [], block = false })
     const target = join(envelope, rel);
     const text = render(readFileSync(join(src, rel), "utf8"), vars);
     const seed = SEEDS.includes(rel);
-    if (existsSync(target) && (!force || seed)) {
-      const differs = (!seed || block) && readFileSync(target, "utf8").replace(/\r\n/g, "\n") !== text;
+    const same = existsSync(target) && readFileSync(target, "utf8").replace(/\r\n/g, "\n") === text;
+    if (existsSync(target) && (!force || seed || same)) {
+      const differs = (!seed || block) && !same;
       skipped.push(differs ? `${rel} (differs; ${seed ? "yours, never replaced" : "--force replaces it"})` : rel);
       continue;
     }
-    mkdirSync(dirname(target), { recursive: true });
-    writeFileSync(target, text);
+    writeFile(target, text);
     written.push(rel);
   }
   return { written, skipped };
@@ -218,7 +231,7 @@ function upsertSection(envelope, name, section, { force }) {
     const current = text.slice(found.start, found.end);
     if (current === section) return "same";
     if (!force) return "differs";
-    writeFileSync(path, text.slice(0, found.start) + section + text.slice(found.end));
+    writeFile(path, text.slice(0, found.start) + section + text.slice(found.end));
     return "updated";
   }
   if (name === BASE) return "unmarked";
@@ -227,7 +240,7 @@ function upsertSection(envelope, name, section, { force }) {
     anchor === -1
       ? `${text.trimEnd()}\n\n${section}\n`
       : `${text.slice(0, anchor)}${section}\n\n${text.slice(anchor)}`;
-  writeFileSync(path, next);
+  writeFile(path, next);
   return "added";
 }
 
@@ -238,7 +251,7 @@ function removeSection(envelope, name) {
   const found = findSection(text, name);
   if (!found) return false;
   const before = text.slice(0, found.start).replace(/\n+$/, "\n\n");
-  const after = text.slice(found.end).replace(/^\n+/, "\n");
+  const after = text.slice(found.end).replace(/^\n+/, "");
   writeFileSync(path, `${before}${after}`.replace(/\n+$/, "\n"));
   return true;
 }
@@ -349,16 +362,23 @@ function cmdNew(args) {
   const envelope = resolve(args._[0]);
   if (existsSync(envelope) && readdirSync(envelope).length > 0) fail(`${envelope} exists and is not empty`);
   if (!args.clone && !args.worktree) fail("new needs --clone <url> or --worktree <repo-path>");
+  const source = args.worktree && resolve(args.worktree);
+  if (source && !isGitRepo(source)) fail(`${source} is not a git repository`);
+  const existed = existsSync(envelope);
   mkdirSync(envelope, { recursive: true });
   const repo = join(envelope, REPO_DIR);
-  if (args.clone) {
-    git(envelope, "clone", "-q", args.clone, REPO_DIR);
-  } else {
-    const source = resolve(args.worktree);
-    if (!isGitRepo(source)) fail(`${source} is not a git repository`);
-    const branch = args.branch ?? basename(envelope).replace(/[^A-Za-z0-9._\/-]+/g, "-");
-    const exists = git(source, "branch", "--list", branch) !== "";
-    git(source, ...(exists ? ["worktree", "add", repo, branch] : ["worktree", "add", "-b", branch, repo]));
+  // A clone or worktree that fails leaves nothing behind: the folder was empty or absent before this call.
+  try {
+    if (args.clone) {
+      git(envelope, "clone", "-q", args.clone, REPO_DIR);
+    } else {
+      const branch = args.branch ?? basename(envelope).replace(/[^A-Za-z0-9._\/-]+/g, "-");
+      const exists = git(source, "branch", "--list", branch) !== "";
+      git(source, ...(exists ? ["worktree", "add", repo, branch] : ["worktree", "add", "-b", branch, repo]));
+    }
+  } catch (error) {
+    rmSync(existed ? repo : envelope, { recursive: true, force: true });
+    fail(`new failed and left nothing behind: ${error.message.split("\n")[0]}`);
   }
   initEnvelope(envelope, args);
 }
@@ -373,6 +393,7 @@ function cmdApply(args) {
   const envelope = envelopeArg(args._[0]);
   const marker = readMarker(envelope);
   args.profile ??= marker.profile ?? "base";
+  if (dryRun) console.log("dry run: nothing is written; the lines below say what apply would do");
   const { written, skipped, base } = applyTemplates(envelope, args);
   for (const f of written) console.log(`wrote   ${f}`);
   for (const f of skipped) console.log(`kept    ${f}`);
@@ -386,7 +407,9 @@ function cmdAdd(args) {
   const envelope = envelopeArg(args._[1]);
   const marker = readMarker(envelope);
   const vars = { ...templateVars(envelope, marker.profile ?? "base"), BLOCK: name };
+  if (dryRun) console.log("dry run: nothing is written; the lines below say what add would do");
   report(name, addBlock(envelope, name, vars, args));
+  if (dryRun) return;
   marker.blocks = [...new Set([...(marker.blocks ?? []), name])];
   writeMarker(envelope, marker);
 }
@@ -423,6 +446,8 @@ function cmdBlocks() {
 
 const args = parseArgs(process.argv.slice(2));
 const command = args._.shift();
+if (args.dryRun && command !== "apply" && command !== "add") fail("--dry-run works with apply and add only");
+dryRun = Boolean(args.dryRun);
 try {
   if (command === "wrap") cmdWrap(args);
   else if (command === "new") cmdNew(args);

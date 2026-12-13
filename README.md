@@ -137,6 +137,8 @@ husk apply ~/Projects/my-app --force        # macOS / Linux
 ```
 
 Reads the profile from `husk.json`. Without `--force`, files you edited are kept and reported as `differs`.
+Add `--dry-run` to see the same report with nothing written: run it before a `--force` on an envelope you
+have edited by hand.
 
 ### `husk add <block> [dir]` / `husk remove <block> [dir]` / `husk blocks` — optional rule sets
 
@@ -196,7 +198,7 @@ Archived sheets stay as they are.
 | `--init-git` | wrap | folder without `.git` gets `git init` + commit `initial import` first |
 | `--profile <name>` | wrap, new, apply | use `templates/<name>/`; default `base` |
 | `--no-commit` | wrap, new | build the envelope but skip its initial commit |
-| `--force` | apply, add | overwrite husk-owned files, the `AGENTS.md` base region and block sections; never `archive/INDEX.md`, `.gitignore`, `.gitattributes`, `CLAUDE.md`, `.claude/settings.json`, `guard/patterns.json`, `work/BACKLOG.md`, the `project-facts` section or your own sections of `AGENTS.md` |
+| `--force` | apply, add | overwrite husk-owned files, the `AGENTS.md` base region and block sections; never `archive/INDEX.md`, `docs/README.md`, `.gitignore`, `.gitattributes`, `CLAUDE.md`, `.claude/settings.json`, `guard/patterns.json`, `work/BACKLOG.md`, the `project-facts` section or your own sections of `AGENTS.md` |
 
 ### Which one
 
@@ -238,7 +240,9 @@ Templates are plain files in `templates/<profile>/`, same layout as the envelope
 there, add or remove files, then `husk apply` in each envelope to pick up new files (`--force` to
 overwrite edited ones). Placeholders: `{{PROJECT}}`, `{{DATE}}`, `{{REPO_IMPORTS}}`, `{{PROFILE}}`.
 A second profile = a second folder under `templates/`, chosen with `--profile <name>`.
-`npm run check` reports prose lines over 115 characters in the templates.
+`npm run check` reports prose lines over 115 characters in the templates. `npm test` runs the CLI against
+throwaway folders in the system temp directory (wrap, new, apply, add, remove); run it after a change to
+`husk.mjs`.
 
 A new block = a folder `templates/blocks/<name>/` with `AGENTS.part.md` (the section, starting with a
 `## ` heading) and any files in envelope layout. Nothing else to register.
