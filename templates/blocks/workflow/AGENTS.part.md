@@ -43,8 +43,8 @@ Without subagents (a plain CLI), an implementer or reviewer is a separate headle
    `Next: … split <step>` did part of it: before any review, narrow the step's text and its check to what was done,
    make what is left a new step of a later chunk and move the `U-NN` of that part to it. A failure that was
    not the step's becomes a later step or an `Owner TODO` line; one that keeps a gate of this chunk red is
-   fixed inside it instead: a new step of this chunk (add its id to the `Review base` line, the sha stays),
-   briefed now and reviewed with the rest.
+   fixed inside it instead, with no new step: an implementer briefed with the chunk's step ids and the
+   `## Findings` line, its diff reviewed with the rest.
    Then the gates marked `once per chunk` (below), then the review (see `## Review` if the block is present).
    Update the `Next:` line in the sheet header at every handoff: who acts next and on what. On resume, check
    `Next:` against the sheet: a `gate:` recorded as failed → an implementer first, or the rerun
@@ -106,5 +106,6 @@ The implementer and the reviewer are never the same subagent. Nobody reviews the
 
 **Corrections become checks, not rules.** When the owner or a reviewer corrects the same class of mistake a
 second time, the fix is not a new line in this file: write `lint candidate: <what>` under `## Decisions` and
-make it a step that adds a lint rule, a type or a test in `repo/`, unless one already covers it. A rule in
-prose holds sometimes; a check in code holds every time.
+make it a step that adds a lint rule, a type or a test in `repo/`, unless one already covers it or no check in
+code can catch it (then a `Known traps` line). A rule in prose holds sometimes; a check in code holds every
+time.

@@ -169,6 +169,14 @@ test("lint reports each broken rule by its name", () => {
   // An answer copied to Decisions is a reference; the same step id twice is a duplicate.
   assert.equal(lint(SHEET.replace("## Steps", "## Decisions\n\n- Q-01 · yes, as asked\n\n## Steps") + "- Q-01 · S2 · answered · asked by reviewer · q · answer: yes\n").code, 0);
   assert.ok(lint(SHEET.replace("- [ ] S2", "- [ ] S1")).rules.includes("id"));
+  // `pending` alone is a promise; as the first word of a result or of a file name it is not.
+  assert.equal(lint(SHEET.replace("check: npm test → 3 passed", "check: pending orders displayed")).code, 0);
+  assert.equal(lint(SHEET.replace("sha: abc1234", "artifact: pending-orders.png · sha: abc1234"), { "pending-orders.png": "x" }).code, 0);
+  assert.deepEqual(lint(SHEET.replace("sha: abc1234", "artifact: ok.png, pending (owner) · sha: abc1234"), { "ok.png": "x" }).rules, ["artifact"]);
+  // A note after the step, with an arrow of its own or without, does not hide where the scenario is sent.
+  for (const tail of ["S9 (A → B)", "S9 — manual"]) assert.deepEqual(lint(SHEET + `\n## Scenarios\n\n- U-01 · a → b → ${tail}\n`).rules, ["scenario"]);
+  // Only a `Q-NN` may be repeated under Decisions.
+  assert.ok(lint(SHEET.replace("## Steps", "## Decisions\n\n  - R-01 low · open · a.ts:1 · copy · scenario: x → y\n\n## Steps")).rules.includes("id"));
   for (const [rule, text] of Object.entries(cases)) {
     const r = lint(text);
     assert.equal(r.code, 1, `${rule}: ${r.out}`);
@@ -264,7 +272,7 @@ test("a pin is never moved: a taken label gets .2, the same tree gets nothing ne
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1100);
   assert.equal(snap("001-x", "S1"), first);
   const other = spawnSync(process.execPath, [join(repo, "..", "review", "snapshot.mjs"), "001-x", "S1"], {
-    env: { ...ENV, GIT_AUTHOR_NAME: "bot", GIT_AUTHOR_EMAIL: "bot@ci", GIT_COMMITTER_NAME: "ci", GIT_COMMITTER_EMAIL: "ci@ci", GIT_AUTHOR_DATE: "2001-01-01T00:00:00Z", GIT_COMMITTER_DATE: "2002-02-02T00:00:00Z", GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: "log.showSignature", GIT_CONFIG_VALUE_0: "true" },
+    env: { ...ENV, GIT_AUTHOR_NAME: "bot", GIT_AUTHOR_EMAIL: "bot@ci", GIT_COMMITTER_NAME: "ci", GIT_COMMITTER_EMAIL: "ci@ci", GIT_AUTHOR_DATE: "2001-01-01T00:00:00Z", GIT_COMMITTER_DATE: "2002-02-02T00:00:00Z" },
     encoding: "utf8",
   });
   assert.equal(other.stdout.trim(), first);

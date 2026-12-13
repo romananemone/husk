@@ -415,7 +415,9 @@ function cmdNew(args) {
     // The path was absent or empty before this call, so a worktree registered at it is this call's. A branch
     // is this call's only when it did not exist before.
     const left = [];
-    const registered = () => gitQuiet(source, "worktree", "list", "--porcelain").split("\n").some((l) => l.startsWith("worktree ") && resolve(l.slice(9)) === repo);
+    // Git spells the path its own way (slashes, the case of a drive letter), hence the folding.
+    const fold = (p) => (process.platform === "win32" || process.platform === "darwin" ? resolve(p).toLowerCase() : resolve(p));
+    const registered = () => gitQuiet(source, "worktree", "list", "--porcelain").split("\n").some((l) => l.startsWith("worktree ") && fold(l.slice(9)) === fold(repo));
     if (triedWorktree) {
       try {
         if (registered()) gitQuiet(source, "worktree", "remove", "--force", repo);
@@ -432,7 +434,6 @@ function cmdNew(args) {
     }
     if (triedWorktree) {
       try {
-        gitQuiet(source, "worktree", "prune");
         if (registered()) left.push(`the worktree registration of ${repo} in ${source}`);
         if (!branchExisted && gitQuiet(source, "branch", "--list", branch) !== "") gitQuiet(source, "branch", "-D", branch);
       } catch {

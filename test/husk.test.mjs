@@ -157,6 +157,7 @@ test("an owner's base seed is never read, so one that cannot be read does not st
   mkdirSync(join(dir, "docs", "README.md"));
   const r = husk("apply", dir, "--force");
   assert.equal(r.code, 0, r.err);
+  assert.ok(statSync(join(dir, "docs", "README.md")).isDirectory(), "the owner's entry is as it was");
 });
 
 test("a worktree that git made and then reported as failed is undone too", () => {
@@ -166,10 +167,11 @@ test("a worktree that git made and then reported as failed is undone too", () =>
   git(source, "init", "-q");
   git(source, "add", "-A");
   git(source, "commit", "-q", "-m", "first");
-  writeFileSync(join(source, ".git", "hooks", "post-checkout"), "#!/bin/sh\nexit 1\n", { mode: 0o755 });
+  writeFileSync(join(source, ".git", "hooks", "post-checkout"), `#!/bin/sh\necho ran > "${join(ROOT, "hook-ran").replaceAll("\\", "/")}"\nexit 1\n`, { mode: 0o755 });
   const dir = join(ROOT, "wt-hook");
   const r = husk("new", dir, "--worktree", source, "--branch", "feat-hook");
   assert.equal(r.code, 1, r.out);
+  assert.ok(existsSync(join(ROOT, "hook-ran")), "git got as far as the checkout: the worktree and the branch existed");
   assert.match(r.err, /left nothing behind/);
   assert.ok(!existsSync(dir));
   assert.equal(git(source, "branch", "--list", "feat-hook"), "");

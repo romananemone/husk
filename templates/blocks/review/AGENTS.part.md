@@ -16,9 +16,9 @@ sheet's `<id>`). No sha printed = it failed, stop. A diff is always snapshot to 
 `git -C repo diff <base> <snapshot of now>`.
 
 - `Review base` (sheet header, written `<sha> (S1-S2)`) = snapshot the orchestrator takes **before the chunk's
-  first edit**, label = the chunk ids. The ids are fixed then: steps added later form the next chunk (a
-  blocker the `workflow` block adds excepted). Not retaken when the header already names this chunk (a resumed
-  session). Missed: the previous chunk's last `at:`, else the commit before the chunk's first change.
+  first edit**, label = the chunk ids. The ids are fixed then: steps added later form the next chunk. Not
+  retaken when the header already names this chunk (a resumed session). Missed: the previous chunk's last
+  `at:`, else the commit before the chunk's first change.
 - `at:` (on every round line) = the snapshot the round's author took and reviewed, label `<chunk>-r<N>`. A closure
   round diffs from the `at:` of the full round before it, so nothing written in between escapes review.
 - **A chunk passes on the tree its `PASS` round saw.** Before the tick, and again when the next `Review base`
@@ -30,7 +30,7 @@ sheet's `<id>`). No sha printed = it failed, stop. A diff is always snapshot to 
 
 **When:** a chunk (one step, or the steps named for a batch) is implemented, its gates are green (one that
 `## Project facts` marks `once per chunk` ran before the first round and is recorded as a `gate:` entry; the
-orchestrator reruns it before the tick if the code changed since, not for every fix round), and
+orchestrator reruns it once the fixes are in, if the code changed since, not for every fix round), and
 every step's check is recorded reproducibly (command + result, or an artifact file); a check slower than
 about a minute and every artifact carry `@ <sha>`, the snapshot they ran on (`<step>-check`). A step whose
 artifact is `pending (<who>)` waits for that person before review. Only chunks that change or add files git tracks
@@ -74,8 +74,9 @@ last verdict on the line is the one that counts**:
   stays `(owner)`'s.
 - `(changed)`: `CONTINUE` on a `PASS` when the chunk's behaviour changed after it (an answered `Q-NN`, an
   owner's edit, the fix of a `once per chunk` gate that went red), until the tick. The next round is full.
-  Before a closure the change is in its diff anyway; what a closure does not see is acceptance that grew
-  (a `U-NN` sent to the chunk after its full round): then `(changed)` goes on the `PASS_AFTER_FIXES` too.
+  Before a closure the change is in its diff anyway; what a closure does not see is acceptance that grew (a
+  `U-NN` sent to the chunk after its full round): then `(changed)` goes on the chunk's last round line,
+  whatever it says.
 
 **Fix loop**, after `PASS_AFTER_FIXES` or `CONTINUE`. The implementer fixes every `R-NN`, reruns the step's
 check and **replaces the result in the step line**, sets `open → fixed` with

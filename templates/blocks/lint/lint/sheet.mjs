@@ -169,7 +169,7 @@ function check(abs, path) {
   for (const s of steps) {
     if (!s.ticked) continue;
     // `check: …` or `check (command in steps/S1.md): …`
-    if (!/\bcheck(?:\s*\([^)]*\))?:\s*(?!pending\b)[^\s·]/.test(s.text)) add(s.line, "check", "ticked step has no `check:` result");
+    if (!/\bcheck(?:\s*\([^)]*\))?:\s*(?!pending\s*(?:[·(]|$))[^\s·]/.test(s.text)) add(s.line, "check", "ticked step has no `check:` result");
     if (/\bgate:[^·]*→\s*FAILED\b/i.test(s.text)) add(s.line, "gate", "ticked step has a gate recorded as FAILED");
   }
 
@@ -178,9 +178,10 @@ function check(abs, path) {
   for (const s of steps) {
     // A name in backticks is taken whole, whatever it holds; outside backticks the list ends at `·`, `@`, `(`, `;`.
     for (const m of s.text.matchAll(/\bartifact:\s*((?:`[^`]*`|[^·@(;`])*)(@)?/g)) {
-      if (s.ticked && /^pending\b/.test(m[1])) add(s.line, "artifact", "ticked step has an artifact still pending");
+      const parts = m[1].match(/(?:`[^`]*`|[^,`])+/g) ?? [];
+      if (s.ticked && parts.some((p) => p.trim() === "pending")) add(s.line, "artifact", "ticked step has an artifact still pending");
       if (!s.ticked && !m[2]) continue;
-      for (const part of m[1].match(/(?:`[^`]*`|[^,`])+/g) ?? []) {
+      for (const part of parts) {
         // In backticks any name counts; a bare one ends at the first space and needs an extension to be read as a file.
         const name = /^`([^`]+)`/.exec(part.trim())?.[1] ?? /^[\w./\\-]+\.[A-Za-z]\w*/.exec(part.trim())?.[0];
         if (!name) continue;
@@ -208,13 +209,14 @@ function check(abs, path) {
     if (/^\s*- X-\d+\b/.test(l) && /\|\s*Owner TODO\s*\|/.test(l)) add(line, "placeholder", "X line still carries the template's alternatives");
 
     // A scenario sent to a step names a step of this sheet.
-    // The outcome is what follows the last arrow: `→ S20 → rejected: …` is a rejected scenario.
-    const sent = /^\s*-? ?U-\d+ ·/.test(l) && /^\s*(S\d+[A-Za-z]*(?:\s*,\s*S\d+[A-Za-z]*)*)\s*(?:[(·].*)?$/.exec(l.slice(l.lastIndexOf("→") + 1));
+    // The outcome is the last arrow that leads to steps; `→ S20 → rejected: …` is a rejected scenario.
+    const arrows = /^\s*-? ?U-\d+ ·/.test(l) ? l.split("→").slice(1).map((a) => a.trim()) : [];
+    const sent = !arrows.some((a) => /^(rejected|deferred)\b/.test(a)) && arrows.map((a) => /^(S\d+[A-Za-z]*(?:\s*,\s*S\d+[A-Za-z]*)*)(?![\w-])/.exec(a)).filter(Boolean).pop();
     if (sent) for (const id of sent[1].split(/\s*,\s*/)) if (!known.has(id)) add(line, "scenario", `scenario is sent to ${id}, which is not a step of this sheet`);
 
     // A decision that copies the answer of a `Q-NN` starts with its id too: that is a reference.
     const def = /^\s*- (R-\d+) (?:high|med|low) ·/.exec(l) ?? /^\s*-? ?([QXU]-\d+) ·/.exec(l);
-    if (def && sectionOf[i] !== "Decisions") {
+    if (def && !(def[1].startsWith("Q") && sectionOf[i] === "Decisions")) {
       if (defined.has(def[1])) add(line, "id", `${def[1]} is defined again (first at line ${defined.get(def[1])})`);
       else defined.set(def[1], line);
     }

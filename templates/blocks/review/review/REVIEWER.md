@@ -62,8 +62,8 @@ Check in this order, stop writing when you run out of real problems:
    or no command and no artifact to check against: high (the acceptance check is not met). A check recorded as
    an artifact counts as covered; a step with `by:` changes no code and is not checked. A `U-NN` sent to the
    step is judged under 5, not here. A `gate:` entry on a step line is the orchestrator's own run of a
-   slow gate: a failed one is high, and it is never stale to you: the orchestrator reruns it before the
-   tick when the code changed.
+   slow gate: a failed one is high, and it is never stale to you: the orchestrator reruns it after the
+   fixes when the code changed.
 2. Can it lose or corrupt data, return a wrong result, crash, or expose something? High.
 3. Does it break a decision recorded in the sheet or `docs/`? High.
 4. Rare inputs, error paths, concurrency, empty and boundary values. Med, or high by consequence.
