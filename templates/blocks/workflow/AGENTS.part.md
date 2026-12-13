@@ -13,8 +13,7 @@ Without subagents (a plain CLI), an implementer or reviewer is a separate headle
    the item closes, whatever changes in `repo/` is the item's.
 2. **Grilling.** Interview the owner (the `grilling` skill if available) until goal, scope, edge cases and open
    questions are settled. Proportionate: a one-line fix needs one question or none.
-3. **Sheet.** Create the sheet from the template: `work/<id>-<slug>.md`, or the folder form
-   `work/<id>-<slug>/SHEET.md` when any step will produce a screenshot, a log or other files. Fill `Code
+3. **Sheet.** Create the sheet from the template: `work/<id>-<slug>/SHEET.md`. Fill `Code
    branch` (check it out in `repo/` if the project uses branches), goal, relevant code paths, decisions, edge
    cases, and the plan as ordered steps, each with its check and, for a step that changes no code, who
    performs it. A step that hides, removes or restricts data states its check as an invariant over everything

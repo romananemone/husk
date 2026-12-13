@@ -27,10 +27,9 @@ them before touching code.
 
 ## Work sheets (`work/`)
 
-- One active work item = one sheet, created from `work/_TEMPLATE.md`. Either a file `work/<id>-<slug>.md`,
-  or a folder `work/<id>-<slug>/` with `SHEET.md` as the entry point and the item's material beside it
-  (screenshots, logs, drafts, docs); the sheet links that material. Different items may use different forms;
-  one item has exactly one sheet.
+- One active work item = one folder `work/<id>-<slug>/` with one sheet, `SHEET.md`, created from
+  `work/_TEMPLATE.md`, and the item's material beside it (screenshots, logs, drafts, docs); the sheet links
+  that material.
 - Read the active sheet first; it is the context of the work item: goal, steps, findings, decisions.
   Everything the orchestrator, the implementer and the reviewer need to share goes through the sheet,
   by text or by a link to a file, a screenshot, a log.
@@ -39,7 +38,7 @@ them before touching code.
   in the sheet, and after its review passed when a review process is in place and its chunk changed code.
 - Code commit sha of each closed code step goes into the sheet line (`sha: later` until it is committed).
 - The sheet holds what the next step needs; everyone reads it whole, every time. The rest moves to files
-  beside it (folder form; turn a file sheet into a folder first), unchanged, never deleted:
+  beside it, unchanged, never deleted:
   - a closed step longer than its line → `steps/S<N>.md`; the line keeps what, check result, sha. An open
     step keeps the results of its checks;
   - raw evidence (numbers, dumps, logs) → a file; `Findings` keeps the conclusion and the path;
@@ -61,7 +60,7 @@ them before touching code.
 ## Archive rules
 
 - A sheet is archived when the owner says the work item is closed, not before.
-- Archive = set `Status: done`, move the sheet (or the whole item folder) to `archive/`, add one line to
+- Archive = set `Status: done`, move the item's folder to `archive/`, add one line to
   `archive/INDEX.md`: date, id, title, 1–3 lasting conclusions, then `git add repo` and commit this git.
 - Before any commit of this git, `git add repo`: the gitlink then records the code sha the sheets refer to
   (`ignore = all` keeps it out of `status`, it does not update itself).
